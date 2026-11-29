@@ -1,0 +1,53 @@
+# 依存関係
+node_modules/
+
+# Next.js / ビルド生成物
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# 環境変数（.env.example だけはコミットする）
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Supabase CLI のローカル状態
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# テスト
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Claude Code の個人用ファイル
+.claude/settings.local.json
+CLAUDE.local.md
+
+# ログ
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS・エディタ
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# デバッグ用のAPIレスポンス保存先（作る場合はここに置く）
+tmp/
+
+# 証明書・秘密鍵
+*.pem

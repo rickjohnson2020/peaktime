@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0e1a">
+<title>BPM Pomodoro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a quiet night-time workroom with a beat running underneath
+IDEA: a big clock with a background that pulses at the chosen BPM
+PICTURE: a large centred timer with a progress ring
+COLOUR: deep navy #0a0e1a / ink #e8ecf5 / accent cyan for focus, peach for breaks
+TYPE: Jost 200-500 / LAYOUT: timer in the centre, panels open from a bottom toolbar
+*/
+:root{--bg:#0a0e1a;--ink:#e8ecf5;--dim:#8a93ab;--acc:#4fd1c5;--panel:rgba(18,24,40,.86);--line:rgba(255,255,255,.08);--beat:60/128s}
+body.break{--acc:#ffb38a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif;overflow:hidden;user-select:none}
+#bgfx{position:fixed;inset:-20%;background:radial-gradient(circle at 30% 35%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 45%),radial-gradient(circle at 72% 68%,rgba(90,110,255,.18),transparent 50%);filter:blur(30px);opacity:.55;transition:background 1s}
+body.playing #bgfx{animation:pulse calc(var(--beat)) ease-out infinite}
+@keyframes pulse{0%{opacity:.85;transform:scale(1.03)}60%{opacity:.5;transform:scale(1)}100%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){body.playing #bgfx{animation:none}}
+main{position:relative;height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:20px max(4vw,16px) 0}
+header{display:flex;justify-content:space-between;align-items:baseline;color:var(--dim);font-weight:300;letter-spacing:.02em}
+#clock{font-size:22px;color:var(--ink)}
+#center{display:grid;place-items:center;align-content:center;gap:10px}
+#ringWrap{position:relative;width:min(70vmin,560px);aspect-ratio:1}
+#ringWrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#ringWrap circle{fill:none;stroke-width:3}
+#track{stroke:var(--line)}
+#prog{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .5s linear,stroke .6s}
+#inner{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center}
+#phase{font-size:clamp(14px,2.4vmin,20px);color:var(--acc);letter-spacing:.08em;font-weight:400}
+#time{font-size:clamp(64px,17vmin,160px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums;margin:6px 0}
+#meta{color:var(--dim);font-size:15px}
+#bpmBadge{display:inline-flex;gap:6px;align-items:center;margin-top:10px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;color:var(--ink)}
+#dot{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+body.playing #dot{animation:pulse calc(var(--beat)) infinite}
+#controls{display:flex;gap:12px;justify-content:center;margin-top:8px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;min-height:44px;min-width:44px;padding:0 16px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.05)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#startBtn{background:var(--acc);color:#0a0e1a;border:0;font-weight:500;min-width:120px}
+nav{display:flex;justify-content:center;gap:6px;padding:14px 0 18px}
+nav button{border:0;color:var(--dim);font-size:14px}
+nav button.on{color:var(--ink);background:rgba(255,255,255,.06)}
+.panel{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));max-height:68vh;overflow:auto;background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:none;z-index:5}
+.panel.open{display:block}
+.panel h2{font-size:17px;font-weight:500;margin:0 0 12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.step{display:flex;align-items:center;gap:6px}.step span{width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
+.step button{padding:0;width:36px;min-width:36px;min-height:36px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.chips button{min-height:36px;padding:0 12px;font-size:14px}
+.chips button.on{background:var(--acc);color:#0a0e1a;border-color:transparent}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
+input[type=range]{padding:0;accent-color:var(--acc);width:100%}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--acc)}
+.full{width:100%}
+.hint{color:var(--dim);font-size:13px;margin:6px 0}
+.results{display:grid;gap:8px;margin-top:10px}
+.res{display:flex;gap:10px;align-items:center;text-align:left;padding:6px;border-radius:10px;width:100%}
+.res img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;flex:none}
+.res small{color:var(--dim);display:block}
+.saved{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;font-size:14px;border-top:1px solid var(--line)}
+.saved span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#playerBox{position:fixed;right:16px;bottom:76px;width:240px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid var(--line);z-index:4;background:#000}
+#playerBox.hide{opacity:0;pointer-events:none;width:1px;height:1px}
+#nowPlaying{color:var(--dim);font-size:13px;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a{color:var(--acc)}
+@media(max-width:600px){#playerBox{width:160px;bottom:70px}.panel{bottom:70px}}
+</style>
+</head>
+<body>
+<div id="bgfx"></div>
+<main>
+  <header><span id="clock">--:--</span><span id="nowPlaying">Music: none selected</span></header>
+  <section id="center">
+    <div id="ringWrap">
+      <svg viewBox="0 0 100 100"><circle id="track" cx="50" cy="50" r="47"/><circle id="prog" cx="50" cy="50" r="47"/></svg>
+      <div id="inner">
+        <div id="phase">Focus</div>
+        <div id="time">25:00</div>
+        <div id="meta">Round 1 / 4</div>
+        <div id="bpmBadge"><span id="dot"></span><span id="bpmText">128 BPM · techno</span></div>
+      </div>
+    </div>
+    <div id="controls">
+      <button id="resetBtn" title="Reset (R)" aria-label="Reset">↺</button>
+      <button id="startBtn">Start</button>
+      <button id="skipBtn" title="Skip (N)" aria-label="Skip">⏭</button>
+    </div>
+  </section>
+  <nav>
+    <button data-p="pTimer">Timer</button>
+    <button data-p="pMusic">BPM &amp; music</button>
+    <button data-p="pSet">Settings</button>
+    <button id="fsBtn">Fullscreen</button>
+  </nav>
+</main>
+
+<div class="panel" id="pTimer">
+  <h2>Timer</h2>
+  <div class="chips" id="presets"></div>
+  <div class="row"><span>Focus</span><div class="step" data-k="work"></div></div>
+  <div class="row"><span>Short break</span><div class="step" data-k="short"></div></div>
+  <div class="row"><span>Long break</span><div class="step" data-k="long"></div></div>
+  <div class="row"><span>Rounds before long break</span><div class="step" data-k="rounds"></div></div>
+  <div class="row"><span>Auto-start next session</span><input type="checkbox" id="auto"></div>
+</div>
+
+<div class="panel" id="pMusic">
+  <h2>BPM &amp; music</h2>
+  <div class="row"><span>BPM <b id="bpmVal">128</b></span><span class="hint" id="bpmFeel"></span></div>
+  <input type="range" id="bpm" min="90" max="180" step="1">
+  <div class="chips" id="bpmChips"></div>
+  <div class="row"><span>Genre</span><select id="genre"></select></div>
+  <div class="row"><button class="full" id="searchBtn">Find mixes on YouTube</button></div>
+  <p class="hint" id="searchHint"></p>
+  <div class="results" id="results"></div>
+  <h2 style="margin-top:16px">Saved mixes</h2>
+  <div class="row"><input class="full" id="urlIn" placeholder="Paste a YouTube video or playlist URL"><button id="addUrl">Add</button></div>
+  <div id="savedList"></div>
+</div>
+
+<div class="panel" id="pSet">
+  <h2>Settings</h2>
+  <div class="row"><span>Music during breaks</span><select id="breakMode"><option value="pause">Pause</option><option value="quiet">Lower volume</option><option value="keep">Keep playing</option></select></div>
+  <div class="row"><span>Volume</span><input type="range" id="vol" min="0" max="100" style="max-width:200px"></div>
+  <div class="row"><span>Chime on session change</span><input type="checkbox" id="chime"></div>
+  <div class="row"><span>Browser notifications</span><input type="checkbox" id="notif"></div>
+  <div class="row"><span>Show video player</span><input type="checkbox" id="showPlayer"></div>
+  <div class="row" style="display:block"><span>YouTube Data API key (optional, for in-app search)</span>
+    <input class="full" id="apiKey" type="password" placeholder="AIza..." style="margin-top:6px">
+    <p class="hint">Your key is stored only in this browser. Without a key, the search button opens YouTube search results in a new tab.</p></div>
+  <p class="hint">Shortcuts: Space start/pause · N skip · R reset · F fullscreen</p>
+</div>
+
+<div id="playerBox" class="hide"><div id="yt"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{const v=localStorage.getItem('bpmpomo.'+k);return v?JSON.parse(v):d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('bpmpomo.'+k,JSON.stringify(v))}catch{}};
+
+const GENRES=['techno','hard techno','house','tech house','trance','drum and bass','hardstyle','melodic techno'];
+const BPMS=[120,124,128,132,138,140,150,160,174];
+const PRESETS=[{n:'25 / 5',w:25,s:5,l:15},{n:'45 / 10',w:45,s:10,l:20},{n:'50 / 10',w:50,s:10,l:30},{n:'90 / 15',w:90,s:15,l:30}];
+const LIMITS={work:[5,120,5],short:[1,30,1],long:[5,60,5],rounds:[1,8,1]};
+
+const S=Object.assign({work:25,short:5,long:15,rounds:4,auto:true,bpm:128,genre:'techno',breakMode:'pause',vol:70,chime:true,notif:false,showPlayer:true,apiKey:'',saved:[]},load('settings',{}));
+const persist=()=>save('settings',S);
+
+/* ---------- timer ---------- */
+let phase='work',round=1,running=false,endAt=0,remain=S.work*60;
+const total=()=>(phase==='work'?S.work:phase==='short'?S.short:S.long)*60;
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const C=2*Math.PI*47;$('prog').style.strokeDasharray=C;
+
+function render(){
+  const left=running?(endAt-Date.now())/1000:remain;
+  $('time').textContent=fmt(left);
+  $('prog').style.strokeDashoffset=C*(1-Math.max(0,left)/total());
+  $('phase').textContent={work:'Focus',short:'Short break',long:'Long break'}[phase];
+  $('meta').textContent=`Round ${round} / ${S.rounds}`;
+  $('startBtn').textContent=running?'Pause':(remain<total()?'Resume':'Start');
+  document.body.classList.toggle('break',phase!=='work');
+  document.title=`${fmt(left)} ${phase==='work'?'Focus':'Break'} · BPM Pomodoro`;
+  if(running&&left<=0)advance(true);
+}
+function start(){if(running)return;running=true;endAt=Date.now()+remain*1000;applyMusic();wake();render()}
+function pause(){if(!running)return;remain=Math.max(0,(endAt-Date.now())/1000);running=false;playerDo('pause');render()}
+function reset(){running=false;remain=total();playerDo('pause');render()}
+function advance(fromTimer){
+  if(phase==='work'){phase=round>=S.rounds?'long':'short'}else{if(phase==='long')round=0;round++;phase='work'}
+  remain=total();running=false;
+  if(fromTimer){chime();notify()}
+  if(fromTimer&&S.auto)start();else{applyMusic(false);render()}
+}
+$('startBtn').onclick=()=>running?pause():start();
+$('resetBtn').onclick=reset;
+$('skipBtn').onclick=()=>advance(false);
+setInterval(render,250);
+setInterval(()=>{const d=new Date();$('clock').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'  '+d.toLocaleDateString([],{month:'short',day:'numeric',weekday:'short'})},1000);
+
+/* ---------- sound / notify / wake ---------- */
+let actx;
+function chime(){if(!S.chime)return;try{actx=actx||new AudioContext();[0,.18,.36].forEach((t,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.0001,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+t+.5);o.connect(g).connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.55)})}catch{}}
+function notify(){if(S.notif&&'Notification'in window&&Notification.permission==='granted')new Notification(phase==='work'?'Back to focus':'Time for a break',{body:fmt(total())})}
+let lock;async function wake(){try{if(!lock&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>lock=null}}catch{}}
+
+/* ---------- YouTube ---------- */
+let player,ready=false,current=load('current',null);
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('yt',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;player.setVolume(S.vol);if(current)cue(current,false)},onStateChange:e=>{document.body.classList.toggle('playing',e.data===1);if(e.data===1){const t=player.getVideoData()?.title;if(t)$('nowPlaying').textContent='♪ '+t}}}})};
+function parseYT(u){try{const x=new URL(u.trim());const list=x.searchParams.get('list');let v=x.searchParams.get('v');if(x.hostname==='youtu.be')v=x.pathname.slice(1);if(x.pathname.startsWith('/live/')||x.pathname.startsWith('/shorts/'))v=x.pathname.split('/')[2];return(v||list)?{v,list}:null}catch{return null}}
+function cue(item,play){current=item;save('current',item);if(!ready)return;
+  if(item.v&&!item.list)play?player.loadVideoById(item.v):player.cueVideoById(item.v);
+  else play?player.loadPlaylist({list:item.list,listType:'playlist'}):player.cuePlaylist({list:item.list,listType:'playlist'});
+  $('nowPlaying').textContent='♪ '+(item.title||'Loading…');}
+function playerDo(a){if(ready)try{a==='pause'?player.pauseVideo():player.playVideo()}catch{}}
+function applyMusic(on=running){if(!ready||!current)return;
+  if(phase==='work'){player.setVolume(S.vol);on?playerDo('play'):playerDo('pause');return}
+  if(S.breakMode==='pause')playerDo('pause');
+  else{player.setVolume(S.breakMode==='quiet'?Math.round(S.vol*.3):S.vol);if(on)playerDo('play')}}
+
+/* ---------- music panel ---------- */
+function feel(b){return b<115?'Laid-back':b<126?'House range':b<135?'Classic techno':b<145?'Driving techno':b<160?'Hard':b<170?'Very fast':'Drum & bass range'}
+function renderBpm(){
+  document.documentElement.style.setProperty('--beat',(60/S.bpm)+'s');
+  $('bpm').value=S.bpm;$('bpmVal').textContent=S.bpm;$('bpmFeel').textContent=feel(S.bpm);
+  $('bpmText').textContent=`${S.bpm} BPM · ${S.genre}`;
+  $('bpmChips').innerHTML=BPMS.map(b=>`<button data-b="${b}" class="${b===S.bpm?'on':''}">${b}</button>`).join('');
+  const q=`${S.bpm} bpm ${S.genre} mix`;
+  $('searchHint').innerHTML=S.apiKey?`Searching for "${esc(q)}" (long videos only)`:`No API key set, so this opens YouTube search: <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">search "${esc(q)}"</a>, then paste a mix you like below.`;
+  renderSaved();
+}
+$('bpm').oninput=e=>{S.bpm=+e.target.value;persist();renderBpm()};
+$('bpmChips').onclick=e=>{const b=e.target.dataset.b;if(b){S.bpm=+b;persist();renderBpm()}};
+$('genre').innerHTML=GENRES.map(g=>`<option>${g}</option>`).join('');
+$('genre').onchange=e=>{S.genre=e.target.value;persist();renderBpm()};
+
+$('searchBtn').onclick=async()=>{
+  const q=`${S.bpm} bpm ${S.genre} mix`;
+  if(!S.apiKey){window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener');return}
+  $('results').innerHTML='<p class="hint">Searching…</p>';
+  try{
+    const r=await fetch('https://www.googleapis.com/youtube/v3/search?'+new URLSearchParams({part:'snippet',type:'video',videoDuration:'long',videoEmbeddable:'true',maxResults:'10',q,key:S.apiKey}));
+    const j=await r.json();if(j.error)throw new Error(j.error.message);
+    lastResults=j.items.map(it=>({v:it.id.videoId,title:it.snippet.title.replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"'),ch:it.snippet.channelTitle,img:it.snippet.thumbnails.medium.url,bpm:S.bpm}));
+    $('results').innerHTML=lastResults.map((x,i)=>`<button class="res" data-i="${i}"><img src="${esc(x.img)}" alt=""><span>${esc(x.title)}<small>${esc(x.ch)}</small></span></button>`).join('')||'<p class="hint">Nothing found. Try another BPM or genre.</p>';
+  }catch(err){$('results').innerHTML=`<p class="hint">Search failed: ${esc(err.message)}</p>`}
+};
+let lastResults=[];
+$('results').onclick=e=>{const b=e.target.closest('.res');if(!b)return;const x=lastResults[+b.dataset.i];
+  if(!S.saved.some(s=>s.v===x.v))S.saved.unshift({v:x.v,title:x.title,bpm:x.bpm});persist();renderSaved();cue(x,running&&phase==='work')};
+$('addUrl').onclick=()=>{const p=parseYT($('urlIn').value);if(!p){$('urlIn').value='';$('urlIn').placeholder='Could not read that URL';return}
+  const item={...p,title:p.list&&!p.v?'Playlist':'Video '+(p.v||''),bpm:S.bpm};S.saved.unshift(item);persist();$('urlIn').value='';renderSaved();cue(item,running&&phase==='work')};
+function renderSaved(){
+  const near=S.saved.map((x,i)=>({...x,i})).sort((a,b)=>Math.abs(a.bpm-S.bpm)-Math.abs(b.bpm-S.bpm));
+  $('savedList').innerHTML=near.length?near.map(x=>`<div class="saved"><span>${x.bpm} · ${esc(x.title)}</span><span style="flex:none"><button data-play="${x.i}">Play</button> <button data-del="${x.i}" aria-label="Remove">×</button></span></div>`).join(''):'<p class="hint">No saved mixes yet. Search or paste a URL to save mixes by BPM; the closest to your current BPM are listed first.</p>';
+}
+$('savedList').onclick=e=>{const p=e.target.dataset.play,d=e.target.dataset.del;
+  if(p!==undefined){cue(S.saved[+p],true);if(!running&&phase==='work')start()}
+  if(d!==undefined){S.saved.splice(+d,1);persist();renderSaved()}};
+
+/* ---------- timer panel & settings ---------- */
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${p.n}</button>`).join('');
+$('presets').onclick=e=>{const p=PRESETS[e.target.dataset.i];if(!p)return;Object.assign(S,{work:p.w,short:p.s,long:p.l});persist();renderSteps();if(!running)remain=total();render()};
+function renderSteps(){document.querySelectorAll('.step').forEach(el=>{const k=el.dataset.k;el.innerHTML=`<button data-d="-1">−</button><span>${S[k]}${k==='rounds'?'':' min'}</span><button data-d="1">+</button>`});
+  [...$('presets').children].forEach((b,i)=>b.classList.toggle('on',PRESETS[i].w===S.work&&PRESETS[i].s===S.short))}
+document.querySelectorAll('.step').forEach(el=>el.onclick=e=>{const d=+e.target.dataset.d;if(!d)return;const k=el.dataset.k,[mn,mx,st]=LIMITS[k];
+  S[k]=Math.min(mx,Math.max(mn,S[k]+d*st));persist();renderSteps();if(!running)remain=total();render()});
+const bind=(id,key,ev='change',get=el=>el.type==='checkbox'?el.checked:el.value)=>{const el=$(id);el.type==='checkbox'?el.checked=S[key]:el.value=S[key];el.addEventListener(ev,()=>{S[key]=get(el);persist();after(key)})};
+function after(k){if(k==='vol'&&ready&&(phase==='work'||S.breakMode==='keep'))player.setVolume(+S.vol);if(k==='showPlayer')$('playerBox').classList.toggle('hide',!S.showPlayer);
+  if(k==='notif'&&S.notif&&'Notification'in window)Notification.requestPermission();if(k==='apiKey')renderBpm()}
+bind('auto','auto');bind('breakMode','breakMode');bind('vol','vol','input',el=>+el.value);bind('chime','chime');bind('notif','notif');bind('showPlayer','showPlayer');bind('apiKey','apiKey','input',el=>el.value.trim());
+$('genre').value=S.genre;after('showPlayer');
+
+/* ---------- panels, keys, fullscreen ---------- */
+document.querySelectorAll('nav [data-p]').forEach(b=>b.onclick=()=>{const p=$(b.dataset.p),open=!p.classList.contains('open');
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  if(open){p.classList.add('open');b.classList.add('on')}});
+$('center').addEventListener('click',e=>{if(e.target.closest('button'))return;document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'))});
+const fs=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch{}};
+$('fsBtn').onclick=fs;
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
+  if(e.code==='Space'){e.preventDefault();running?pause():start()}else if(e.key==='n')advance(false);else if(e.key==='r')reset();else if(e.key==='f')fs()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running)wake()});
+
+renderSteps();renderBpm();render();
+}
+</script>
+</body>
+</html>

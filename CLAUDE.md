@@ -1,0 +1,295 @@
+# Peaktime
+
+速いテンポの電子音楽を聴きながら作業する人のための集中タイマー。BPMを選ぶとそのテンポのDJミックスが流れ、ポモドーロ形式で作業できる。作業中にテンポを上げていき、休憩で落とすこともできる。
+
+- アプリの画面表示（UI）は英語。英語圏のユーザーにも使ってもらうため。
+- ドキュメント・コードコメントは日本語。コミットメッセージは英語。
+
+## 名前とコンセプト
+
+- **アプリ名: Peaktime。** DJ用語で、夜がいちばん盛り上がる時間帯のこと。「作業中にテンポを上げてピークに持っていく」というこのアプリの体験を表している。
+- **タグライン（案）:** "Warm up. Peak. Cool down. Repeat."
+- **説明文（ストア・OG・meta description用）:** "Peaktime — a Pomodoro-style focus timer with DJ mixes at your BPM."
+- **表記:** 常に「Peaktime」（Pは大文字、それ以外は小文字、1語）。「PeakTime」「Peak Time」とは書かない。
+
+### 画面上の用語
+
+DJセットの流れになぞらえた言葉で統一する。
+
+| 内部の概念 | 画面上の表記 | 例 |
+|---|---|---|
+| Tempo rampの序盤 | **Warm-up** | 124 BPM |
+| Tempo rampの終盤 | **Peak** | 140 BPM |
+| 休憩 | **Cooldown**（短い休憩は "Short cooldown"、長い休憩は "Long cooldown"） | 遅めのミックス or 停止 |
+| 作業セッション | **Set** | "Set 2 of 4" |
+| Tempo ramp機能 | **Build-up**（設定画面のトグル名） | "Build-up: 124 → 140" |
+
+コード上の名前（`rampEnabled`, `phase: 'work' | 'short' | 'long'` など）は内部用としてそのまま使ってよい。画面に出す文言だけ上の表に合わせる。文言は `lib/copy.ts` にまとめ、コンポーネントに直書きしない。
+
+### 商標についての注意
+
+- 「Pomodoro」はFrancesco Cirilloの登録商標。アプリ名・ロゴ・ドメインには使わない。
+- 説明文で「Pomodoro-style」と書くのは可。Aboutページに "Pomodoro® and The Pomodoro Technique® are registered trademarks of Francesco Cirillo. Peaktime is not affiliated with Francesco Cirillo." と記載する。
+- 公開前に、ドメイン（peaktime.app など）、App Store／Google Playでの同名アプリ、商標の重複を確認する（TASKS.md 5.6）。
+
+## プロダクトの原則
+
+1. **ワンタップで集中を始められる。** 初めて来た人が「Peak · 140 · Techno · 25/5」のようなボタンを1回押すだけで、約3秒以内に音楽が鳴る。会員登録・APIキー・初期設定画面はなし。
+2. **テンポこそがプロダクト。** BPMはメインの操作であり、設定の奥に隠れたフィルターではない。Tempo rampとビート連動の画面が「YouTubeの横にタイマーを置いただけ」との違いになる。
+3. **画面は静か、音楽が熱い。** 画面は最小限（大きなタイマーと控えめなUI）。エネルギーは音楽が担う。
+4. **検索ではなくキュレーション。** ユーザーにYouTube検索をさせない。こちらで用意・チェック済みのライブラリから選ぶ。
+
+## MVPの範囲
+
+やること:
+- ホーム画面のクイックスタート（BPM＋ジャンル＋タイマー設定のプリセット）
+- BPM選択（90〜180、よく使う値はチップで）とジャンル選択
+- ポモドーロタイマー: 作業／短い休憩／長い休憩、ラウンド数、自動で次へ、プリセット（25/5、45/10、50/10、90/15）、カスタム
+- **Tempo ramp**: 作業セッション中に開始BPMから終了BPMへ段階的に上げる（任意。詳細は後述）
+- 休憩中の動作: 一時停止／音量を下げる／遅いミックスに切り替える
+- 現在のBPMに合わせて背景が脈打つ演出（`prefers-reduced-motion` のときはオフ）
+- フェーズ切り替え時のチャイムと、任意のブラウザ通知
+- 動作中の画面スリープ防止（Wake Lock）、全画面、キーボードショートカット（Space、N、R、F）
+- 「次の曲」と「この曲はいらない」（ローカルで非表示にする）
+- 設定と最近の曲を `localStorage` に保存
+- PWA: ホーム画面に追加してアプリとして使える
+- About、プライバシーポリシー、利用規約のページ（YouTube APIの規約で必要）
+
+やらないこと（あとで。TASKS.mdの「後回し」を参照）:
+- アカウントとデバイス間の同期
+- 集中の統計
+- ユーザーによるミックスの投稿
+- Mixcloud／SoundCloud対応
+- 多言語化
+
+## 技術スタック
+
+- Next.js（App Router）＋ TypeScript（strict）、Vercelにデプロイ
+- Tailwind CSS
+- Supabase（Postgres）に曲ライブラリを保存。MVPでは認証なし。
+- 再生は YouTube IFrame Player API
+- YouTube Data API v3 は**サーバー側のジョブからだけ**呼ぶ。ブラウザからは絶対に呼ばない。
+- 取り込み・死活チェックのジョブは Vercel Cron で動かす
+- ユニットテストは Vitest、スモークテスト1本は Playwright
+
+## 全体構成
+
+```
+Vercel Cron ──► /api/cron/ingest  ──► YouTube Data API（search.list, videos.list）
+                     │                       │
+                     └──── 絞り込み＋BPM抽出 ◄─┘
+                                │
+                                ▼
+                        Supabase: tracks
+                                ▲
+ブラウザ ──► /api/tracks?bpm=140&genre=techno （読み取り専用・キャッシュあり）
+   │
+   └──► YouTube IFrame Player（track.youtube_id を再生）
+```
+
+- ブラウザが通信するのは自前の `/api/tracks` とYouTubeプレーヤーだけ。APIキーはブラウザに一切出さない。
+- `/api/tracks` のレスポンスはキャッシュする（`s-maxage=3600, stale-while-revalidate`）。リクエストのたびにSupabaseを叩かないようにする。
+
+## BPMから曲を探す仕組み
+
+ここがこのアプリの核。方針は「**BPMが明記されているDJミックスを事前に集めて、BPMごとに保存しておく**」。
+
+### 採用する方法
+
+1. **タイトル・説明文に書かれたBPMを読む（自動・メイン）**
+   DJミックスは「140 BPM Techno Mix」「Hard Techno 150bpm」のように、タイトルや説明文にBPMが書かれていることが多い。毎日のジョブで「{BPM} bpm {ジャンル} mix」と検索し、BPMが読み取れたものだけを保存する。
+2. **Staff picks（手動・品質担保）**
+   実際に作業中に聴いていて良かったミックスを、BPMとジャンルを付けて手で登録する。最優先で表示する。
+3. **BPMの許容幅**
+   ミックスは1本の中でBPMが多少揺れるので、BPMは「そのミックスの代表値」として扱う。ユーザーが140を選んだら、まず136〜144から出し、足りなければ幅を広げる。
+
+### 使わない方法: 音声解析（「YouTube BPM Finder」系のツール）
+
+YouTube動画のBPMを解析するツールは多数ある（Webサービスやブラウザ拡張）。このアプリでは使わない。理由:
+
+- **規約上の問題。** 多くは動画の音声を取得して解析する。YouTubeの利用規約は、動画のダウンロードや音声の抽出を原則として禁止している。公開サービスの裏側に組み込むのは避ける。
+- **技術的に繋げられない。** 埋め込みプレーヤーの音声はクロスオリジンのため、ブラウザ側でWeb Audio APIを使ってリアルタイム解析することもできない。また、こうしたツールには公開APIがないものが多い。
+- **DJミックスと相性が悪い。** これらは1曲のBPMを測るためのもの。1時間のミックスは途中でBPMが変わるので、1つの値を出しても意味が薄い。
+
+ただし、**Staff picksを登録するときに、陸さん自身が手作業でBPMを確かめる道具として使うのは問題ない**（タップでBPMを測るツールでもよい）。
+
+### 将来の選択肢（MVPではやらない）
+
+- ミックスの説明文にあるトラックリストから、各曲のBPMを外部データで引いて平均を出す
+- 「この曲のBPM、ずれてる？」というユーザー報告ボタン
+
+## 曲ライブラリ
+
+### テーブル `tracks`
+
+| カラム | 型 | メモ |
+|---|---|---|
+| id | uuid pk | |
+| youtube_id | text unique | |
+| title | text | |
+| channel_title | text | |
+| duration_sec | int | |
+| bpm | int | 不明なら null |
+| bpm_source | text | `title` / `description` / `manual` |
+| genre | text | 下記のジャンルのいずれか |
+| view_count | bigint | |
+| embeddable | bool | |
+| is_staff_pick | bool | デフォルト false |
+| is_hidden | bool | 手動で外したもの |
+| last_checked_at | timestamptz | |
+| created_at | timestamptz | |
+
+`(genre, bpm)` にインデックス（条件: `embeddable and not is_hidden`）。
+
+### ジャンルとBPM帯
+
+ジャンル: `techno`, `hard-techno`, `house`, `tech-house`, `trance`, `drum-and-bass`
+
+検索に使うBPM帯: 120, 124, 128, 132, 136, 140, 145, 150, 160, 174
+
+### 取り込みジョブ（`/api/cron/ingest`、毎日）
+
+1. その日のローテーションに入っている（BPM帯, ジャンル）ごとに `search.list` を呼ぶ。
+   `q="{band} bpm {genre} mix"`, `type=video`, `videoDuration=long`, `videoEmbeddable=true`, `maxResults=25`
+2. 新しく見つかったIDについて、`videos.list`（`part=contentDetails,statistics,status,snippet`）を50件ずつ呼ぶ。
+3. 次の条件をすべて満たす動画だけ残す:
+   - 長さ40分以上
+   - `status.embeddable` が true で、公開動画
+   - 再生回数5,000回以上（あとで調整）
+   - BPMが読み取れて（後述）、BPM帯の±4以内
+4. `tracks` にupsertする。
+
+**クォータ。** `search.list` は100ユニット、`videos.list` は1ユニット。デフォルトの上限は1日10,000ユニット。（BPM帯, ジャンル）の組み合わせをローテーションさせ、1日の検索は最大60回（6,000ユニット）程度に抑えて、死活チェック用の余裕を残す。ローテーションの計算は1つの純粋関数にまとめ、ユニットテストを書く。
+
+### BPMの抽出
+
+`parseBpm(title, description): { bpm: number, source } | null`
+
+- まずタイトル、なければ説明文から `/(\d{2,3})\s?-?\s?bpm/i` で探す。
+- 「130-140 BPM」のような範囲は中央値を四捨五入して使う。
+- 80〜200の範囲外は捨てる。
+- ジャンルからBPMを推測しない。BPMが読み取れない動画は、Staff picksでない限り捨てる。
+
+実際にありそうなタイトルでユニットテストを書く。紛らわしい例（「Top 140 Tracks」「2024 BPM Mix」「Techno 138bpm | Set #12」）も含める。
+
+### 死活チェック（`/api/cron/health`、毎日、少量ずつ）
+
+- `last_checked_at` が古い順に `videos.list` で再確認する。
+- 削除・非公開・埋め込み不可になったものは `embeddable=false` にする。
+- **保存しているすべての曲を30日以内に再確認すること。** YouTube APIのポリシーで、保存したAPIデータは30日以内に更新するか削除する必要がある。
+
+### 手動キュレーション
+
+シードスクリプト（`scripts/seed-staff-picks.ts`）が `data/staff-picks.json`（`youtube_id`, `bpm`, `genre`）を読み、`bpm_source='manual'`, `is_staff_pick=true` としてupsertする。Staff picksは先頭に並べる。
+
+## 再生
+
+- `YouTubePlayer` クライアントコンポーネントでIFrame APIを包み、`load(id)`, `play()`, `pause()`, `setVolume(v)`, `fadeTo(v, ms)`（`setInterval` で音量を段階的に変える）を提供する。
+- **プレーヤーは常に見える状態で、200×200px以上にする。** YouTubeの埋め込みプレーヤーの要件で、隠すことは禁止されている。非表示の要素にせず、小さなカード（PCでは右下、スマホでは折りたためる帯）としてデザインに組み込む。
+- 広告はYouTubeのもので、消すことはできない。ブロック・スキップ・非表示にしようとしない。
+- 自動再生にはユーザー操作が必要。最初にStartを押したときに再生を始める。
+- ミックスは長さの0〜40%のランダムな位置から再生する。毎回同じイントロから始まらないようにするため。
+
+## Tempo ramp
+
+YouTubeでは、音程を変えずに再生速度だけを滑らかに上げることはできない。そのため、rampは1本の曲を速くするのではなく、**BPM帯の違うミックスに切り替える**ことで実現する。
+
+- 画面上の名前は **Build-up**。最初のステージを "Warm-up"、最後のステージを "Peak" と表示する。
+- 設定: `rampEnabled`, `startBpm`, `endBpm`, `steps`（2〜4）
+- 長さTの作業セッションを `steps` 個の同じ長さのステージに分ける。ステージ *i* の目標BPMは `startBpm + (endBpm - startBpm) * i / (steps - 1)` で、いちばん近いBPM帯に丸める。
+- ステージの切り替わりでは、3秒かけてフェードアウト → 次のBPM帯（同じジャンル）の曲を読み込む → 3秒かけてフェードイン。
+- 休憩中は設定に応じて、一時停止、音量30%、または `startBpm - 15` 前後のミックスに切り替える。
+- スケジュール計算は純粋関数 `buildRamp(sessionSec, start, end, steps) → { atSec, bpm }[]` にして、ユニットテストを書く。
+- BPMのバッジと背景の脈打ちは、現在のステージのBPMに合わせる。
+
+## タイマー
+
+- 時間は絶対時刻の `endAt` で管理し、インターバルの回数を数えて管理しない。描画はずれてもよいが、タイマーはずれてはいけない。
+- タイマーの状態遷移は `lib/timer.ts` に純粋関数（`start`, `pause`, `resume`, `skip`, `tick(now)`）としてまとめ、ユニットテストを書く。
+- バックグラウンドのタブでも `endAt` 基準なので時間は正しく進む。フェーズの切り替えは、次のtickか `visibilitychange` で反映する。
+
+## UIの方向性
+
+- デフォルトはダークテーマ: 紺 `#0a0e1a`、文字 `#e8ecf5`、アクセントは作業中がシアン `#4fd1c5`、休憩中がピーチ `#ffb38a`。ライトテーマは要望があれば後で。
+- フォント: Jost（タイマーの数字は200、UIは400〜500）。時間表示は等幅数字（tabular-nums）。
+- レイアウト: 中央に大きな円形の進捗リングとタイマー。上部に小さな時計と再生中の曲名。下部のツールバーからパネル（Timer、Music、Settings）を開く。
+- ビートの脈打ちは、拍ごとに少しだけ拡大するやわらかい放射状の光（`animation-duration: 60/bpm s`）。ストロボではなく、控えめに脈打つ程度にする。
+- すべての操作要素はタップ領域44px以上で、フォーカス時の枠が見えるようにする。スクリーンリーダーには、残り時間を毎秒ではなく1分に1回だけ控えめに伝える。
+- `prototype/index.html` が出発点の1ファイル版プロトタイプ。見た目と動きは引き継ぐが、コードの構成は真似しない。
+
+## ディレクトリ構成
+
+```
+app/
+  page.tsx                  # タイマー画面
+  about/ privacy/ terms/
+  api/tracks/route.ts       # GET ?bpm=&genre=&exclude=
+  api/cron/ingest/route.ts
+  api/cron/health/route.ts
+components/
+  Timer.tsx  ProgressRing.tsx  BpmPicker.tsx  GenrePicker.tsx
+  QuickStart.tsx  YouTubePlayer.tsx  BeatBackground.tsx  Panels/
+lib/
+  timer.ts  ramp.ts  bpm.ts  rotation.ts  youtube.ts  supabase.ts  storage.ts  copy.ts
+data/staff-picks.json
+scripts/seed-staff-picks.ts
+supabase/migrations/
+tests/  (vitest)   e2e/ (playwright)
+prototype/index.html
+```
+
+## 環境変数
+
+```
+YOUTUBE_API_KEY=            # サーバー専用
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=  # サーバー専用（cronジョブ用）
+SUPABASE_ANON_KEY=          # /api/tracks の読み取り用
+CRON_SECRET=                # これがないリクエストはcronルートで拒否する
+```
+
+YouTubeのキーとservice roleキーには、絶対に `NEXT_PUBLIC_` を付けない。
+
+## コミットしてよいもの・いけないもの
+
+リポジトリはGitHubで公開する可能性がある前提で扱う。
+
+### コミットしてはいけないもの
+
+| 対象 | 理由 |
+|---|---|
+| `.env`, `.env.local`, `.env.*.local` など、実際の値が入った環境変数ファイル | APIキー・Supabaseのキー・`CRON_SECRET` の漏えい防止 |
+| コード・テスト・ドキュメント・コミットメッセージに直接書いた実際のキーやトークン | 同上。テストではダミー値（`test-youtube-key` など）を使う |
+| `node_modules/`, `.next/`, `out/`, `build/`, `*.tsbuildinfo`, `next-env.d.ts` | 自動生成されるもの |
+| `.vercel/` | Vercelのプロジェクト紐付け情報（`vercel link` で作られる） |
+| `supabase/.branches/`, `supabase/.temp/`, `supabase/.env` | Supabase CLIのローカル状態 |
+| `coverage/`, `test-results/`, `playwright-report/`, `playwright/.cache/` | テスト結果 |
+| YouTube APIのレスポンスを丸ごと保存したファイル（デバッグ用のJSONダンプなど） | APIポリシー上、保存データは30日以内の更新・削除が必要。テスト用のデータは、手で書いた最小限のダミーにする |
+| `.claude/settings.local.json`, `CLAUDE.local.md` | Claude Codeの個人用設定・個人用メモ |
+| `.DS_Store`, `Thumbs.db`, `.idea/`, `*.swp`, `*.log` | OS・エディタ・ログのゴミ |
+
+### コミットするもの
+
+- `package.json` と `package-lock.json`（ロックファイルは必ずコミットする）
+- `.env.example`（キー名だけを書き、値は空にする。新しい環境変数を追加したら必ずここにも追記する）
+- `supabase/migrations/` と `data/staff-picks.json`（YouTubeのIDとBPMとジャンルだけなので問題ない）
+- `CLAUDE.md`, `TASKS.md`, `prototype/index.html`
+- `.claude/settings.json`（プロジェクト共通の設定がある場合）
+- `public/` のアイコン・OG画像など、アプリが使う静的ファイル
+
+### ルール
+
+- `.gitignore` はリポジトリ直下に置く（内容はリポジトリ同梱の `.gitignore` を参照）。新しいツールを入れて生成物が増えたら、その場で追記する。
+- コミット前に `git status` と `git diff --staged` で、意図しないファイルが入っていないか確認する。
+- `git add -A` / `git add .` を使う前に、未追跡ファイルの一覧を確認する。
+- **万一キーをコミットしてしまったら、履歴を消すより先にキーを無効化して再発行する**（YouTube APIキーはGoogle Cloud Console、SupabaseのキーはSupabaseのダッシュボードから）。一度pushしたものは漏れた前提で扱う。
+- 余裕があれば、コミット前のシークレット検出（`gitleaks` など）を入れる。
+
+## 開発ルール
+
+- TypeScriptはstrict。`any` を使うときは理由をコメントに書く。
+- ロジックは `lib/` に純粋関数として置き、テストを書く。コンポーネントは薄く保つ。
+- cronルートは `Authorization: Bearer ${CRON_SECRET}` を確認し、何度実行しても結果が同じになるようにする（冪等）。
+- YouTubeのタイトルや説明文は信頼できないテキストとして扱う。テキストとして表示し、HTMLとして描画しない。
+- タスクを終える前に `npm run lint && npm run typecheck && npm test` を通す。
+- コミットは小さく、内容がわかるメッセージにする。
