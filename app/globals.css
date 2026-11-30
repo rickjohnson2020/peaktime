@@ -82,4 +82,139 @@ body {
   .control-primary:hover {
     background: color-mix(in srgb, var(--acc) 88%, white);
   }
+  .control:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: none;
+  }
+  /* ＋−ボタン。プロトタイプは 36px だが、CLAUDE.md のタップ領域 44px 以上に合わせる */
+  .control-square {
+    width: 44px;
+    padding: 0;
+  }
+
+  /* 下部のツールバー */
+  .toolbar-button {
+    font: inherit;
+    font-size: 14px;
+    color: var(--dim);
+    background: none;
+    border: 0;
+    border-radius: 12px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 16px;
+    cursor: pointer;
+  }
+  .toolbar-button:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .toolbar-button[aria-expanded="true"] {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .toolbar-button:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  /* ツールバーから開くパネル */
+  .panel {
+    position: fixed;
+    left: 50%;
+    bottom: 76px;
+    transform: translateX(-50%);
+    width: min(560px, calc(100vw - 24px));
+    max-height: 68vh;
+    overflow: auto;
+    background: rgba(18, 24, 40, 0.86);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px 20px;
+    z-index: 5;
+  }
+  .panel[hidden] {
+    display: none;
+  }
+  .panel-title {
+    font-size: 17px;
+    font-weight: 500;
+    margin: 0 0 12px;
+  }
+  .panel-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  /* パネルの最初の行だけ区切り線を消す（プロトタイプと同じく、プリセットの下には線を残す） */
+  .panel-title + .panel-row {
+    border-top: 0;
+  }
+  .panel-hint {
+    color: var(--dim);
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  .panel-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 10px;
+  }
+  .chip {
+    font: inherit;
+    font-size: 14px;
+    color: inherit;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    cursor: pointer;
+  }
+  .chip:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--acc);
+    color: var(--bg);
+    border-color: transparent;
+  }
+  .chip:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  /* フォーム部品 */
+  .field {
+    font: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 10px;
+    min-height: 44px;
+  }
+  .field option {
+    background: #121828;
+  }
+  .panel input[type="range"] {
+    accent-color: var(--acc);
+    min-height: 44px;
+  }
+  .panel input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--acc);
+  }
+  .field:focus-visible,
+  .panel input:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
 }

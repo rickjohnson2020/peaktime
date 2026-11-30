@@ -1,31 +1,62 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 
 import { copy } from "@/lib/copy";
 import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/format";
-import { DEFAULT_TIMER_CONFIG, phaseDurationMs, remainingMs } from "@/lib/timer";
+import { toTimerConfig } from "@/lib/settings";
+import { remainingMs } from "@/lib/timer";
 import { useNow } from "@/lib/useNow";
+import { useSettings } from "@/lib/useSettings";
 import { useTimer } from "@/lib/useTimer";
 
 import { BeatBackground } from "./BeatBackground";
 import { HeaderClock } from "./HeaderClock";
+import { SettingsPanel } from "./Panels/SettingsPanel";
+import { TimerPanel } from "./Panels/TimerPanel";
+import { Toolbar, type PanelName } from "./Panels/Toolbar";
 import { ProgressRing } from "./ProgressRing";
 import { Timer } from "./Timer";
 
-// タイマー画面全体。状態は useTimer に任せ、ここは組み立てと表示だけを行う。
+// タイマー画面全体。状態は useTimer / useSettings に任せ、ここは組み立てと表示だけを行う。
 
 /** 動作中の表示の更新間隔 */
 const RENDER_INTERVAL_MS = 250;
 
+const PANEL_IDS: Record<PanelName, string> = { timer: "panel-timer", settings: "panel-settings" };
+
 export function TimerScreen() {
-  const config = DEFAULT_TIMER_CONFIG;
+  const [settings, updateSettings] = useSettings();
+  // 設定の中身が変わったときだけ新しい config を作る（useTimer はこの参照の変化で状態を合わせる）
+  const config = useMemo(() => toTimerConfig(settings), [settings]);
   const { state, toggle, reset, skip } = useTimer(config);
   const now = useNow(RENDER_INTERVAL_MS);
 
+  const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
+  const togglePanel = useCallback(
+    (name: PanelName) => setOpenPanel((current) => (current === name ? null : name)),
+    [],
+  );
+
+  // Escape でパネルを閉じ、フォーカスをツールバーのボタンに戻す
+  useEffect(() => {
+    if (openPanel === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpenPanel(null);
+      document.querySelector<HTMLElement>(`[data-panel-toggle="${openPanel}"]`)?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [openPanel]);
+
+  // タイマーのまわり（ボタン以外）をクリックしたらパネルを閉じる（プロトタイプと同じ）
+  const closePanelOnBackgroundClick = useCallback((e: MouseEvent) => {
+    if (!(e.target as HTMLElement).closest("button")) setOpenPanel(null);
+  }, []);
+
   // サーバー描画中（now が null）は、止まっている状態と同じ表示にする
   const left = now === null ? state.remainingMs : remainingMs(state, now);
-  const duration = phaseDurationMs(config, state.phase);
   const time = formatRemaining(left);
   const phaseLabel = copy.phase[state.phase];
 
@@ -45,15 +76,17 @@ export function TimerScreen() {
     // data-phase で、休憩中はアクセント色がピーチに変わる（globals.css を参照）
     <div data-phase={state.phase} className="relative h-dvh overflow-hidden">
       <BeatBackground />
-      <main className="relative grid h-full grid-rows-[auto_1fr] px-[max(4vw,16px)] pt-5">
+      <main className="relative grid h-full grid-rows-[auto_1fr_auto] px-[max(4vw,16px)] pt-5">
         <header className="flex items-baseline justify-between font-light tracking-[0.02em] text-dim">
           <HeaderClock />
         </header>
 
-        {/* pb-[76px]: 下部のツールバー（Phase 1.3）の高さ分。リングの位置をプロトタイプと揃えておく */}
-        <section className="grid content-center place-items-center gap-2.5 pb-[76px]">
+        <section
+          className="grid content-center place-items-center gap-2.5"
+          onClick={closePanelOnBackgroundClick}
+        >
           <h1 className="sr-only">{copy.appName}</h1>
-          <ProgressRing fraction={remainingFraction(left, duration)}>
+          <ProgressRing fraction={remainingFraction(left, state.durationMs)}>
             <Timer phase={state.phase} remainingMs={left} round={state.round} rounds={config.rounds} />
           </ProgressRing>
 
@@ -89,7 +122,22 @@ export function TimerScreen() {
               : ""}
           </p>
         </section>
+
+        <Toolbar open={openPanel} panelIds={PANEL_IDS} onToggle={togglePanel} />
       </main>
+
+      <TimerPanel
+        id={PANEL_IDS.timer}
+        open={openPanel === "timer"}
+        settings={settings}
+        update={updateSettings}
+      />
+      <SettingsPanel
+        id={PANEL_IDS.settings}
+        open={openPanel === "settings"}
+        settings={settings}
+        update={updateSettings}
+      />
     </div>
   );
 }

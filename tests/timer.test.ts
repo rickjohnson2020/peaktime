@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyConfig,
   createTimer,
   nextPhase,
   pause,
@@ -30,7 +31,7 @@ const config: TimerConfig = {
 const manual: TimerConfig = { ...config, autoAdvance: false };
 
 function running(phase: Phase, round: number, endAt: number): TimerState {
-  return { phase, round, status: "running", endAt, remainingMs: 0 };
+  return { phase, round, status: "running", endAt, remainingMs: 0, durationMs: 25 * MIN };
 }
 
 describe("createTimer", () => {
@@ -41,6 +42,7 @@ describe("createTimer", () => {
       status: "idle",
       endAt: null,
       remainingMs: 25 * MIN,
+      durationMs: 25 * MIN,
     });
   });
 
@@ -120,6 +122,7 @@ describe("reset", () => {
       status: "idle",
       endAt: null,
       remainingMs: 5 * MIN,
+      durationMs: 5 * MIN,
     });
   });
 });
@@ -140,7 +143,7 @@ describe("skip", () => {
   });
 
   it("止まっているときは、次のフェーズも止まった状態で始まる", () => {
-    const expected = { phase: "short", round: 1, status: "idle", endAt: null, remainingMs: 5 * MIN };
+    const expected = { phase: "short", round: 1, status: "idle", endAt: null, remainingMs: 5 * MIN, durationMs: 5 * MIN };
     expect(skip(createTimer(config), config, T0)).toEqual(expected);
 
     const paused = pause(start(createTimer(config), T0), T0 + 10 * MIN);
@@ -209,6 +212,7 @@ describe("tick", () => {
       status: "idle",
       endAt: null,
       remainingMs: 5 * MIN,
+      durationMs: 5 * MIN,
     });
     expect(r.transitions).toHaveLength(1);
   });
@@ -298,5 +302,53 @@ describe("phaseDurationMs", () => {
     expect(phaseDurationMs(config, "work")).toBe(25 * MIN);
     expect(phaseDurationMs(config, "short")).toBe(5 * MIN);
     expect(phaseDurationMs(config, "long")).toBe(15 * MIN);
+  });
+});
+
+describe("applyConfig（設定を変えたとき）", () => {
+  const longer: TimerConfig = { ...config, workSec: 50 * 60, shortSec: 10 * 60 };
+
+  it("まだ始めていなければ、新しい長さをすぐに反映する", () => {
+    const s = applyConfig(createTimer(config), longer);
+    expect(s).toMatchObject({ status: "idle", remainingMs: 50 * MIN, durationMs: 50 * MIN });
+  });
+
+  it("動作中は、今のフェーズを元の長さのまま続け、次のフェーズから新しい長さを使う", () => {
+    const s = applyConfig(start(createTimer(config), T0), longer);
+    expect(s.endAt).toBe(T0 + 25 * MIN); // 今の作業は 25 分のまま
+    expect(s.durationMs).toBe(25 * MIN); // 進捗リングも元の長さで計算する
+
+    const r = tick(s, longer, T0 + 25 * MIN);
+    expect(r.state).toMatchObject({ phase: "short", durationMs: 10 * MIN });
+    expect(r.state.endAt).toBe(T0 + 35 * MIN); // 次の休憩は新しい 10 分
+  });
+
+  it("一時停止中も、途中までの進み具合を消さない", () => {
+    const paused = pause(start(createTimer(config), T0), T0 + 10 * MIN);
+    const s = applyConfig(paused, longer);
+    expect(s).toMatchObject({ status: "paused", remainingMs: 15 * MIN, durationMs: 25 * MIN });
+  });
+
+  it("ラウンド数を今のラウンドより少なくしたら、今のラウンドを合わせる", () => {
+    let s = createTimer(config);
+    for (let i = 0; i < 6; i++) s = skip(s, config, T0); // work4
+    expect(s.round).toBe(4);
+
+    const two = { ...config, rounds: 2 };
+    s = applyConfig(s, two);
+    expect(s.round).toBe(2);
+    expect(nextPhase(two, s.phase, s.round)).toEqual({ phase: "long", round: 2 });
+  });
+
+  it("変わるものがなければ同じオブジェクトを返す", () => {
+    const idle = createTimer(config);
+    expect(applyConfig(idle, { ...config })).toBe(idle);
+    const run = start(idle, T0);
+    expect(applyConfig(run, longer)).toBe(run);
+  });
+
+  it("reset は新しい設定の長さでやり直す", () => {
+    const s = start(createTimer(config), T0);
+    expect(reset(s, longer)).toMatchObject({ status: "idle", remainingMs: 50 * MIN, durationMs: 50 * MIN });
   });
 });

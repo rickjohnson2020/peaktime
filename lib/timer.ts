@@ -30,6 +30,11 @@ export type TimerState = {
   endAt: number | null;
   /** running 以外のときの残り時間（ms）。running 中は使わない */
   remainingMs: number;
+  /**
+   * 今のフェーズの長さ（ms）。フェーズに入った時点の設定で決まる。
+   * 動作中に設定を変えても今のフェーズの長さは変わらないので、進捗リングはこの値を使う。
+   */
+  durationMs: number;
 };
 
 /** フェーズの切り替わり。チャイムや通知、音楽の切り替えに使う */
@@ -87,16 +92,42 @@ export function nextPhase(
   return { phase: "work", round: phase === "long" ? 1 : round + 1 };
 }
 
+/**
+ * フェーズの最初の状態を作る。
+ * `startAt` を渡すとその時刻から動作中に、渡さなければ止まった状態（idle）になる。
+ */
+function enterPhase(
+  config: TimerConfig,
+  phase: Phase,
+  round: number,
+  startAt: number | null,
+): TimerState {
+  const durationMs = phaseDurationMs(config, phase);
+  return startAt === null
+    ? { phase, round, status: "idle", endAt: null, remainingMs: durationMs, durationMs }
+    : { phase, round, status: "running", endAt: startAt + durationMs, remainingMs: durationMs, durationMs };
+}
+
 /** 最初の状態（ラウンド1の作業、まだ始めていない） */
 export function createTimer(config: TimerConfig): TimerState {
   assertValidRounds(config);
-  return {
-    phase: "work",
-    round: 1,
-    status: "idle",
-    endAt: null,
-    remainingMs: phaseDurationMs(config, "work"),
-  };
+  return enterPhase(config, "work", 1, null);
+}
+
+/**
+ * 設定が変わったときに状態を合わせる。
+ * - まだ始めていない（idle）: 新しい長さをすぐに反映する。
+ * - 動作中・一時停止中: 今のフェーズは元の長さのまま続ける。新しい長さは次のフェーズから使う。
+ * - ラウンド数を今のラウンドより少なくしたら、今のラウンドを新しいラウンド数に合わせる。
+ */
+export function applyConfig(state: TimerState, config: TimerConfig): TimerState {
+  assertValidRounds(config);
+  const round = Math.min(state.round, config.rounds);
+  if (state.status === "idle") {
+    const next = enterPhase(config, state.phase, round, null);
+    return next.round === state.round && next.durationMs === state.durationMs ? state : next;
+  }
+  return round === state.round ? state : { ...state, round };
 }
 
 /** 残り時間（ms）。0 未満にはならない */
@@ -127,12 +158,7 @@ export function resume(state: TimerState, now: number): TimerState {
 
 /** 今のフェーズを最初からやり直す（止まった状態にする） */
 export function reset(state: TimerState, config: TimerConfig): TimerState {
-  return {
-    ...state,
-    status: "idle",
-    endAt: null,
-    remainingMs: phaseDurationMs(config, state.phase),
-  };
+  return enterPhase(config, state.phase, Math.min(state.round, config.rounds), null);
 }
 
 /**
@@ -144,11 +170,7 @@ export function reset(state: TimerState, config: TimerConfig): TimerState {
  */
 export function skip(state: TimerState, config: TimerConfig, now: number): TimerState {
   const next = nextPhase(config, state.phase, state.round);
-  const durationMs = phaseDurationMs(config, next.phase);
-  if (state.status === "running") {
-    return { ...next, status: "running", endAt: now + durationMs, remainingMs: durationMs };
-  }
-  return { ...next, status: "idle", endAt: null, remainingMs: durationMs };
+  return enterPhase(config, next.phase, next.round, state.status === "running" ? now : null);
 }
 
 /**
@@ -165,35 +187,18 @@ export function tick(state: TimerState, config: TimerConfig, now: number): TickR
   }
 
   const transitions: PhaseTransition[] = [];
-  let { phase, round } = state;
-  let endAt = state.endAt;
+  let current = state;
 
-  while (now >= endAt) {
+  while (current.endAt !== null && now >= current.endAt) {
     if (transitions.length >= MAX_CATCH_UP_TRANSITIONS) {
       throw new Error("Timer could not catch up: too many phase transitions");
     }
-    const next = nextPhase(config, phase, round);
-    transitions.push({ from: phase, to: next.phase, at: endAt });
-    phase = next.phase;
-    round = next.round;
-
-    if (!config.autoAdvance) {
-      return {
-        state: {
-          phase,
-          round,
-          status: "idle",
-          endAt: null,
-          remainingMs: phaseDurationMs(config, phase),
-        },
-        transitions,
-      };
-    }
-    endAt += phaseDurationMs(config, phase);
+    const endedAt = current.endAt;
+    const next = nextPhase(config, current.phase, current.round);
+    transitions.push({ from: current.phase, to: next.phase, at: endedAt });
+    // 自動で進むなら、前の終了時刻から次のフェーズを始める（ずれを積み重ねない）
+    current = enterPhase(config, next.phase, next.round, config.autoAdvance ? endedAt : null);
   }
 
-  return {
-    state: { phase, round, status: "running", endAt, remainingMs: endAt - now },
-    transitions,
-  };
+  return { state: current, transitions };
 }

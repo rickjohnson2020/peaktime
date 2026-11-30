@@ -14,7 +14,7 @@ test("タイマー画面が表示され、Start でカウントダウンが始�
   await expect(page).toHaveTitle(/^24:5\d · Focus · Peaktime$/);
 
   await page.getByRole("button", { name: "Skip" }).click();
-  // 読み上げ用のテキストにもフェーズ名が入るので、完全一致で探す
-  await expect(page.getByText("Short cooldown", { exact: true })).toBeVisible();
+  // 読み上げ用のテキストや Timer パネルにも同じ語があるので、main の中を完全一致で探す
+  await expect(page.getByRole("main").getByText("Short cooldown", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible(); // 動いたまま進む
 });
