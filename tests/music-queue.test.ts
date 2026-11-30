@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_START_FRACTION, pickNextTrack, randomStartSeconds, tracksUrl } from "@/lib/musicQueue";
+import { MAX_START_FRACTION, pickNextTrack, randomStartSeconds, shouldSwitchTrack, tracksUrl } from "@/lib/musicQueue";
 import { MAX_RECENT, parseIdList, pushId } from "@/lib/trackLists";
 import type { PublicTrack } from "@/lib/trackQuery";
 
@@ -90,5 +90,47 @@ describe("parseIdList / pushId", () => {
     expect(next).toHaveLength(MAX_RECENT);
     expect(next[0]).toBe(id(1));
     expect(next.at(-1)).toBe(id(999));
+  });
+});
+
+describe("shouldSwitchTrack（BPM・ジャンルを変えたあとに切り替えるか）", () => {
+  const at = (id: string, min: number, max = min, genre: PublicTrack["genre"] = "techno"): PublicTrack => ({
+    ...track(id),
+    bpm: Math.round((min + max) / 2),
+    bpm_min: min,
+    bpm_max: max,
+    genre,
+  });
+  const playing128 = at("p128", 128);
+
+  it("新しい BPM により近い曲なら切り替える（128 → 140 で、140 の曲）", () => {
+    expect(shouldSwitchTrack(playing128, at("c140", 140), { bpm: 140, genre: "techno" })).toBe(true);
+    // 範囲を持つ曲は、範囲の中なら距離0
+    expect(shouldSwitchTrack(playing128, at("c136", 136, 144), { bpm: 140, genre: "techno" })).toBe(true);
+  });
+
+  it("今の曲が新しい一覧に入っていても、より近い曲があれば切り替える（範囲を ±12 に広げた一覧に 128 が残る場合）", () => {
+    expect(shouldSwitchTrack(playing128, at("c138", 138), { bpm: 140, genre: "techno" })).toBe(true);
+  });
+
+  it("同じ距離か遠い曲には切り替えない（128 → 129 で、もう1本の 128 の曲）", () => {
+    expect(shouldSwitchTrack(playing128, at("c128", 128), { bpm: 129, genre: "techno" })).toBe(false);
+    expect(shouldSwitchTrack(playing128, at("c124", 124), { bpm: 129, genre: "techno" })).toBe(false);
+  });
+
+  it("休憩中の遅いミックス（128 → 113）で、もっと遅い曲があれば切り替える", () => {
+    expect(shouldSwitchTrack(playing128, at("c120", 120), { bpm: 113, genre: "techno" })).toBe(true);
+  });
+
+  it("ジャンルが違えば、BPM の距離に関係なく切り替える", () => {
+    const hard = at("h128", 128, 128, "hard-techno");
+    expect(shouldSwitchTrack(playing128, at("c150", 150, 150, "hard-techno"), { bpm: 128, genre: "hard-techno" })).toBe(true);
+    expect(shouldSwitchTrack(hard, at("c128", 128), { bpm: 128, genre: "techno" })).toBe(true);
+  });
+
+  it("BPM が分からない曲は、BPM が分かる曲より遠いものとして扱う", () => {
+    const unknown = { ...track("unk"), bpm: null, bpm_min: null, bpm_max: null };
+    expect(shouldSwitchTrack(unknown, at("c150", 150), { bpm: 128, genre: "techno" })).toBe(true);
+    expect(shouldSwitchTrack(playing128, unknown, { bpm: 140, genre: "techno" })).toBe(false);
   });
 });

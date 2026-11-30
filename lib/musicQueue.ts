@@ -1,5 +1,6 @@
 // 次に流す曲の選び方と、再生を始める位置（純粋関数）。CLAUDE.md「再生」。
 
+import { bpmDistance } from "./bpm";
 import type { Genre } from "./database.types";
 import type { PublicTrack } from "./trackQuery";
 
@@ -27,6 +28,28 @@ export function pickNextTrack(
   return candidates.reduce((oldest, t) =>
     options.recent.indexOf(t.youtube_id) < options.recent.indexOf(oldest.youtube_id) ? t : oldest,
   );
+}
+
+/** 曲と指定 BPM の距離（範囲の中なら0）。BPM が分からない曲は、どの曲よりも遠いものとして扱う */
+function trackDistance(track: PublicTrack, bpm: number): number {
+  if (track.bpm_min === null || track.bpm_max === null) return Number.POSITIVE_INFINITY;
+  return bpmDistance(bpm, track.bpm_min, track.bpm_max);
+}
+
+/**
+ * BPM・ジャンルを変えたあと、流している曲を候補の曲に切り替えてよいか（切り替え先の候補を絞るのに使う）。
+ * - ジャンルが違えば切り替える
+ * - 候補のほうが新しい BPM に近ければ切り替える（同じ距離なら、今の曲のまま）
+ * 「新しい一覧に今の曲が入っているか」では決めない。一覧は曲が足りないと ±20 まで広げて集めるので、
+ * 128 → 140 のように変えても、128 の曲が一覧に残り、切り替わらなくなるため。
+ */
+export function shouldSwitchTrack(
+  playing: PublicTrack,
+  candidate: PublicTrack,
+  target: { bpm: number; genre: Genre },
+): boolean {
+  if (playing.genre !== target.genre) return true;
+  return trackDistance(candidate, target.bpm) < trackDistance(playing, target.bpm);
 }
 
 /** 再生を始める位置（秒）。長さの 0〜40% のどこか。長さが分からなければ最初から。random は 0 以上 1 未満 */

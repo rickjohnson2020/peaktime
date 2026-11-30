@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { YouTubePlayerHandle } from "@/components/YouTubePlayer";
 
 import type { Genre } from "./database.types";
-import { pickNextTrack, randomStartSeconds, tracksUrl } from "./musicQueue";
+import { pickNextTrack, randomStartSeconds, shouldSwitchTrack, tracksUrl } from "./musicQueue";
 import type { PublicTrack } from "./trackQuery";
 import { HIDDEN_KEY, MAX_HIDDEN, MAX_RECENT, RECENT_KEY } from "./trackLists";
 import { createIdListStore } from "./useIdList";
@@ -17,7 +17,8 @@ import { createIdListStore } from "./useIdList";
 // 自動再生はユーザー操作の中でしか許されないので、曲の一覧は先に取っておき、Start の操作の中で読み込みを始める。
 //
 // 休憩中の動作（TASKS.md 3.3）は、呼び出し側が lib/musicMode.ts で決めた値を渡す:
-// - bpm: 遅いミックスの休憩中は下げた BPM（BPM が変わると、フェードで曲を切り替える）
+// - bpm: 遅いミックスの休憩中は下げた BPM
+//   （BPM・ジャンルが変わると、より近い曲があればフェードで切り替える。タイマーが止まっていれば読み込むだけ）
 // - volume / quiet: 音量を下げる休憩中は30%（休憩の出入りでは3秒のフェード、スライダーではすぐに変える）
 // - suspended: 一時停止の休憩中（3秒でフェードアウトしてから止め、作業に戻ったら再生してフェードイン）
 
@@ -26,6 +27,12 @@ const recentStore = createIdListStore(RECENT_KEY, MAX_RECENT);
 
 /** BPM・ジャンルを変えたときの切り替え（CLAUDE.md: 3秒でフェードアウト → 読み込み → 3秒でフェードイン） */
 const SWITCH_FADE_MS = 3000;
+/**
+ * 再生を始めたあとに BPM・ジャンルが変わってから、曲を探し始めるまでの待ち時間。
+ * スライダーやチップを続けて操作したときに、途中の値ごとにフェードが始まらないようにする。
+ * 最初の Start の前は待たない（すぐ鳴らせるように、曲の一覧を先に取っておくため）。
+ */
+const SWITCH_DEBOUNCE_MS = 800;
 /** 休憩の出入りで音量を変えるときのフェード */
 const BREAK_FADE_MS = 3000;
 /** 再生できない曲が続いたとき、次の曲を試す回数の上限（全部だめなときに無限に試さない） */
@@ -57,9 +64,9 @@ export function useMusic(input: {
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
 
   // イベントハンドラや非同期の処理から、最新の値を読むための参照
-  const latest = useRef({ tracks: null as PublicTrack[] | null, current, volume, suspended });
+  const latest = useRef({ tracks: null as PublicTrack[] | null, current, volume, suspended, running });
   useEffect(() => {
-    latest.current = { tracks: list.key === key ? list.tracks : null, current, volume, suspended };
+    latest.current = { tracks: list.key === key ? list.tracks : null, current, volume, suspended, running };
   });
   /** 再生を一度でも始めたか（BPM を変えたときに、曲を切り替えるかどうかに使う） */
   const startedRef = useRef(false);
@@ -67,17 +74,19 @@ export function useMusic(input: {
   const pendingStartRef = useRef(false);
   const errorStreakRef = useRef(0);
 
-  const playTrack = useCallback(
-    (track: PublicTrack) => {
+  /** 曲を読み込む。autoplay が false なら、読み込むだけで鳴らさない（次の play で鳴る） */
+  const loadTrack = useCallback(
+    (track: PublicTrack, autoplay: boolean) => {
       recentStore.add(track.youtube_id);
       setCurrent(track);
       playerRef.current?.load(track.youtube_id, {
         startSeconds: randomStartSeconds(track.duration_sec, Math.random()),
-        autoplay: true,
+        autoplay,
       });
     },
     [playerRef],
   );
+  const playTrack = useCallback((track: PublicTrack) => loadTrack(track, true), [loadTrack]);
 
   const pickNext = useCallback((tracks: readonly PublicTrack[], currentId: string | null) => {
     return pickNextTrack(tracks, {
@@ -90,39 +99,59 @@ export function useMusic(input: {
   // BPM・ジャンルが変わったら、曲の一覧を取り直す
   useEffect(() => {
     const controller = new AbortController();
-    fetch(tracksUrl(bpm, genre), { signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<{ tracks: PublicTrack[] }>) : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then(({ tracks }) => {
-        setList({ key, tracks, failed: false });
+    const delay = startedRef.current ? SWITCH_DEBOUNCE_MS : 0;
+    const timer = setTimeout(() => load(), delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
 
-        if (pendingStartRef.current) {
-          // Start が押されたときに一覧がまだなかった。ここで再生を始める（ブラウザによっては自動再生が止められ、
-          // その場合はプレーヤーの再生ボタンを押してもらう）
-          pendingStartRef.current = false;
-          const next = pickNext(tracks, null);
-          if (next) playTrack(next);
-          return;
-        }
+    function load() {
+      fetch(tracksUrl(bpm, genre), { signal: controller.signal })
+        .then((res) => (res.ok ? (res.json() as Promise<{ tracks: PublicTrack[] }>) : Promise.reject(new Error(`HTTP ${res.status}`))))
+        .then(({ tracks }) => {
+          setList({ key, tracks, failed: false });
 
-        // 再生中に BPM・ジャンルを変えた: 新しい一覧の曲にフェードで切り替える
-        const playing = latest.current.current;
-        if (startedRef.current && playing && !tracks.some((t) => t.youtube_id === playing.youtube_id)) {
-          const next = pickNext(tracks, playing.youtube_id);
+          if (pendingStartRef.current) {
+            // Start が押されたときに一覧がまだなかった。ここで再生を始める（ブラウザによっては自動再生が止められ、
+            // その場合はプレーヤーの再生ボタンを押してもらう）
+            pendingStartRef.current = false;
+            const next = pickNext(tracks, null);
+            if (next) playTrack(next);
+            return;
+          }
+
+          // 再生を始めたあとに BPM・ジャンルを変えた: 新しい BPM により近い曲（ジャンルが違えばどの曲でも）に切り替える
+          const playing = latest.current.current;
           const player = playerRef.current;
-          if (!next || !player) return;
+          if (!startedRef.current || !playing || !player) return;
+          const better = tracks.filter((t) => shouldSwitchTrack(playing, t, { bpm, genre }));
+          const next = pickNext(better, playing.youtube_id);
+          if (!next) return;
+          const audible = () => latest.current.running && !latest.current.suspended;
+          if (!audible()) {
+            // タイマーが止まっている・一時停止の休憩中: 鳴らさずに読み込むだけ（次の Start / 作業に戻ったときに鳴る）
+            loadTrack(next, false);
+            return;
+          }
           void player.fadeTo(0, SWITCH_FADE_MS).then(() => {
+            // フェードの間にタイマーが止められたら、読み込むだけにする（音量は元に戻しておく）
+            if (!audible()) {
+              loadTrack(next, false);
+              if (!latest.current.suspended) player.setVolume(latest.current.volume);
+              return;
+            }
             playTrack(next);
             return player.fadeTo(latest.current.volume, SWITCH_FADE_MS);
           });
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        console.error("Failed to load tracks", error);
-        setList({ key, tracks: null, failed: true });
-      });
-    return () => controller.abort();
-  }, [bpm, genre, key, pickNext, playTrack, playerRef]);
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          console.error("Failed to load tracks", error);
+          setList({ key, tracks: null, failed: true });
+        });
+    }
+  }, [bpm, genre, key, pickNext, playTrack, loadTrack, playerRef]);
 
   // 音量: 休憩の出入り（quiet が変わったとき）はフェード、スライダーで変えたときはすぐに変える
   const quietRef = useRef(quiet);

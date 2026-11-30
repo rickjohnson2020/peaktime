@@ -3,6 +3,7 @@
 // 読み込むときは項目ごとに検証し、不正な項目だけを初期値に戻す。
 
 import { GENRES, type Genre } from "./database.types";
+import { ANY_GENRE_BPM_RANGE, clampBpmToGenre } from "./genreBpm";
 import type { TimerConfig } from "./timer";
 
 /** 休憩中の音楽: 一時停止 / 音量を下げる（30%） / 遅いミックスに切り替える（CLAUDE.md「Tempo ramp」） */
@@ -20,7 +21,7 @@ export type Settings = {
   breakMode: BreakMode;
   /** 0〜100 */
   volume: number;
-  /** 選んでいる BPM（CLAUDE.md: 90〜180） */
+  /** 選んでいる BPM（ジャンルごとの範囲の中。lib/genreBpm.ts） */
   bpm: number;
   genre: Genre;
   chime: boolean;
@@ -37,7 +38,8 @@ export const LIMITS: Record<NumericSettingKey, { min: number; max: number; step:
   longMin: { min: 5, max: 60, step: 5 },
   rounds: { min: 1, max: 8, step: 1 },
   volume: { min: 0, max: 100, step: 1 },
-  bpm: { min: 90, max: 180, step: 1 },
+  // ジャンルごとの範囲はさらに狭い（normalizeSettings で収める）
+  bpm: { min: ANY_GENRE_BPM_RANGE.min, max: ANY_GENRE_BPM_RANGE.max, step: 1 },
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -103,6 +105,15 @@ export function toTimerConfig(settings: Settings): TimerConfig {
   };
 }
 
+/**
+ * 項目どうしの関係を整える: BPM を選んでいるジャンルの範囲に収める（ジャンルを変えたときは近い値に寄せる）。
+ * 変わらなければ同じオブジェクトを返す。
+ */
+export function normalizeSettings(settings: Settings): Settings {
+  const bpm = clampBpmToGenre(settings.bpm, settings.genre);
+  return bpm === settings.bpm ? settings : { ...settings, bpm };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -125,7 +136,7 @@ export function parseSettings(raw: unknown): Settings {
     ? (src.breakMode as BreakMode)
     : DEFAULT_SETTINGS.breakMode;
 
-  return {
+  return normalizeSettings({
     workMin: num("workMin"),
     shortMin: num("shortMin"),
     longMin: num("longMin"),
@@ -137,5 +148,5 @@ export function parseSettings(raw: unknown): Settings {
     genre: GENRES.includes(src.genre as Genre) ? (src.genre as Genre) : DEFAULT_SETTINGS.genre,
     chime: bool("chime"),
     notifications: bool("notifications"),
-  };
+  });
 }

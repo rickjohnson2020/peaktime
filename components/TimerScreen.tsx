@@ -61,6 +61,7 @@ export function TimerScreen() {
     phase: state.phase,
     breakMode: settings.breakMode,
     bpm: settings.bpm,
+    genre: settings.genre,
     volume: settings.volume,
   });
   const music = useMusic({
@@ -217,6 +218,11 @@ export function TimerScreen() {
           <PlayerCard
             playerRef={playerRef}
             title={music.current ? (music.current.title ?? music.current.youtube_id) : null}
+            mixBpm={
+              music.current && music.current.bpm_min !== null && music.current.bpm_max !== null
+                ? { min: music.current.bpm_min, max: music.current.bpm_max }
+                : null
+            }
             status={music.status}
             initialVolume={settings.volume}
             onNext={music.next}

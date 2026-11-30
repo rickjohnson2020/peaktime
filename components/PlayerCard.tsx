@@ -10,12 +10,16 @@ import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from "./You
 // プレーヤーのカード。上に1行（曲名・次の曲・この曲はいらない）、その下にプレーヤー。
 // プレーヤーは常に見える状態で 200×200px 以上を保つ（YouTube の規約。隠さない・折りたたまない）。
 // 置き場所は CSS（globals.css の .player-card）が画面幅で切り替える。iframe は1つだけ。
+// 曲名の右に、その曲の BPM を小さく出す。ライブラリが少ないうちは、範囲を広げて選んだ曲が流れることがあり、
+// 目標の BPM（リングのバッジ）と実際の曲がずれるため、両方を見せておく。
 // 曲名は YouTube から来た信頼できないテキストなので、テキストとしてだけ表示する（CLAUDE.md）。
 
 type Props = {
   playerRef: Ref<YouTubePlayerHandle>;
   /** 流している曲の名前。まだ流していなければ null */
   title: string | null;
+  /** 流している曲の BPM の範囲。分からなければ null */
+  mixBpm: { min: number; max: number } | null;
   status: MusicStatus;
   initialVolume: number;
   onNext: () => void;
@@ -39,7 +43,7 @@ function emptyMessage(status: MusicStatus): string {
 }
 
 export function PlayerCard(props: Props) {
-  const { playerRef, title, status, initialVolume, onNext, onNotForMe, onStateChange, onError } = props;
+  const { playerRef, title, mixBpm, status, initialVolume, onNext, onNotForMe, onStateChange, onError } = props;
   const hasTrack = title !== null;
 
   return (
@@ -48,6 +52,7 @@ export function PlayerCard(props: Props) {
         <p className="player-card-title" title={title ?? undefined}>
           {hasTrack ? copy.player.nowPlaying(title) : ""}
         </p>
+        {hasTrack && mixBpm && <span className="player-card-bpm">{copy.player.mixBpm(mixBpm.min, mixBpm.max)}</span>}
         {/* アイコンだけだとタイマーの Skip（⏭）と紛らわしいので、文字のボタンにする */}
         <button type="button" className="player-card-button" onClick={onNext} disabled={!hasTrack}>
           {copy.player.next}

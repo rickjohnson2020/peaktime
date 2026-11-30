@@ -249,6 +249,14 @@ body {
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .player-card-bpm {
+    flex: none;
+    padding-right: 4px;
+    color: var(--dim);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   .player-card-button {
     flex: none;
     font: inherit;

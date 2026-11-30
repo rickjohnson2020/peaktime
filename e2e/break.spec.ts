@@ -6,11 +6,12 @@ import { fakeTrack, installMusicFakes, waitForHydration, ytCalls } from "./helpe
 // 作業に戻ったら元に戻す。休憩の出入りは3秒のフェード。
 
 const work = [fakeTrack(1), fakeTrack(2)];
-const slow = [fakeTrack(80, { title: "Slow mix", bpm: 113, bpm_min: 113, bpm_max: 113 })];
+const slow = [fakeTrack(80, { title: "Slow mix", bpm: 120, bpm_min: 120, bpm_max: 120 })];
 
 async function startWith(page: Page, breakMode: string) {
   await page.clock.install();
-  const fakes = await installMusicFakes(page, (bpm) => (bpm === 113 ? slow : work));
+  // 実際の API と同じく、どちらの一覧にも幅を広げてもう一方の曲が入る（今の曲が一覧に残っていても切り替わることを確かめる）
+  const fakes = await installMusicFakes(page, (bpm) => (bpm === 120 ? [...slow, ...work] : [...work, ...slow]));
   await page.addInitScript((mode) => {
     localStorage.setItem("peaktime.settings.v1", JSON.stringify({ breakMode: mode, chime: false }));
   }, breakMode);
@@ -42,17 +43,18 @@ test("音量を下げる: 休憩に入ると3秒で30%まで下げ、作業に�
   await expect.poll(() => lastVolume(page)).toBe(70);
 });
 
-test("遅いミックス: 休憩中は BPM を15下げた曲に切り替え、バッジにも出し、作業に戻ると元の BPM の曲に戻す", async ({ page }) => {
+test("遅いミックス: 休憩中は BPM を15下げた曲（ジャンルの範囲の下限まで。techno は120）に切り替え、バッジにも出し、作業に戻ると元の BPM の曲に戻す", async ({ page }) => {
   const fakes = await startWith(page, "slower");
   await page.clock.fastForward("25:01");
-  await expect(page.getByRole("button", { name: "113 BPM · Techno" })).toBeVisible();
-  await expect.poll(() => fakes.requests).toContain("?bpm=113&genre=techno");
+  await expect(page.getByRole("button", { name: "120 BPM · Techno" })).toBeVisible();
+  await page.clock.runFor(900); // 曲を探し始めるまでの待ち（SWITCH_DEBOUNCE_MS）
+  await expect.poll(() => fakes.requests).toContain("?bpm=120&genre=techno");
   await page.clock.runFor(3_100);
   await expect.poll(async () => (await ytCalls(page)).filter((c) => c.type === "load").at(-1)?.id).toBe(slow[0].youtube_id);
 
   await page.clock.fastForward("05:00");
   await expect(page.getByRole("button", { name: "128 BPM · Techno" })).toBeVisible();
-  await page.clock.runFor(3_100);
+  await page.clock.runFor(4_000);
   await expect
     .poll(async () => work.map((t) => t.youtube_id).includes((await ytCalls(page)).filter((c) => c.type === "load").at(-1)?.id ?? ""))
     .toBe(true);

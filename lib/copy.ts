@@ -61,6 +61,8 @@ export const copy = {
     noMixes: "No mixes for this BPM and genre yet. Try another BPM.",
     loadFailed: "Couldn't load mixes. Check your connection.",
     nowPlaying: (title: string) => `♪ ${title}`,
+    /** 流している曲の BPM（範囲なら「147–155 BPM」） */
+    mixBpm: (min: number, max: number) => (min === max ? `${min} BPM` : `${min}–${max} BPM`),
     next: "Next mix",
     notForMe: "Not for me",
   },
@@ -108,6 +110,7 @@ export const copy = {
     title: "Music",
     bpm: "BPM",
     bpmChips: "Common BPMs",
+    bpmRange: (genre: string, min: number, max: number) => `${genre}: ${min}–${max} BPM`,
     genre: "Genre",
   },
 

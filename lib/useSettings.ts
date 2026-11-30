@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-import { DEFAULT_SETTINGS, type Settings } from "./settings";
+import { DEFAULT_SETTINGS, normalizeSettings, type Settings } from "./settings";
 import { loadSettings, saveSettings, SETTINGS_KEY } from "./storage";
 
 // 設定のストア。localStorage はブラウザにしかないので、
@@ -51,7 +51,8 @@ export function useSettings() {
   const update = useCallback(
     (change: Partial<Settings> | ((prev: Settings) => Settings)) => {
       const prev = getSnapshot();
-      setSettings(typeof change === "function" ? change(prev) : { ...prev, ...change });
+      // ジャンルを変えて BPM が範囲の外になったら、範囲の中の近い値に寄せる
+      setSettings(normalizeSettings(typeof change === "function" ? change(prev) : { ...prev, ...change }));
     },
     [],
   );

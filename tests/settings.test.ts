@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { GENRES } from "@/lib/database.types";
+import { clampBpmToGenre, GENRE_BPM_RANGES } from "@/lib/genreBpm";
+import { GENRE_BANDS } from "@/lib/rotation";
 import {
   canStep,
   clampSetting,
   DEFAULT_SETTINGS,
+  LIMITS,
   matchingPreset,
+  normalizeSettings,
   parseSettings,
   stepSetting,
   TIMER_PRESETS,
@@ -73,7 +78,7 @@ describe("parseSettings", () => {
 
   it("範囲外の数値は範囲内に収め、step にそろえる", () => {
     const parsed = parseSettings({ ...custom, workMin: 999, shortMin: 0, rounds: 2.6, longMin: 22, bpm: 300 });
-    expect(parsed).toMatchObject({ workMin: 120, shortMin: 1, rounds: 3, longMin: 20, bpm: 180 });
+    expect(parsed).toMatchObject({ workMin: 120, shortMin: 1, rounds: 3, longMin: 20, bpm: 165 }); // bpm は hard-techno の上限
   });
 
   it("知らない項目は捨てる（古い版の apiKey など）", () => {
@@ -157,5 +162,41 @@ describe("storage", () => {
     expect(saveSettings(custom, broken)).toBe(false);
     expect(loadSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(saveSettings(custom, null)).toBe(false);
+  });
+});
+
+describe("ジャンルごとの BPM の範囲", () => {
+  it("BPM をジャンルの範囲に収める（読み込んだ設定も）", () => {
+    expect(parseSettings({ ...DEFAULT_SETTINGS, genre: "hard-techno", bpm: 120 }).bpm).toBe(136);
+    expect(parseSettings({ ...DEFAULT_SETTINGS, genre: "drum-and-bass", bpm: 140 }).bpm).toBe(160);
+    expect(parseSettings({ ...DEFAULT_SETTINGS, genre: "house", bpm: 180 }).bpm).toBe(132);
+  });
+
+  it("ジャンルを変えて範囲の外になったら、近い端に寄せる。範囲の中ならそのまま", () => {
+    const techno128 = { ...DEFAULT_SETTINGS, genre: "techno" as const, bpm: 128 };
+    expect(normalizeSettings({ ...techno128, genre: "hard-techno" }).bpm).toBe(136);
+    expect(normalizeSettings({ ...techno128, genre: "house" }).bpm).toBe(128);
+    expect(normalizeSettings(techno128)).toBe(techno128); // 変わらなければ同じオブジェクト
+  });
+});
+
+describe("GENRE_BPM_RANGES", () => {
+  it("取り込みで検索するどの BPM 帯も、そのジャンルの範囲に入る（片方だけ変えて食い違わない）", () => {
+    for (const genre of GENRES) {
+      const { min, max } = GENRE_BPM_RANGES[genre];
+      for (const band of GENRE_BANDS[genre]) {
+        expect(band, `${genre} ${band}`).toBeGreaterThanOrEqual(min);
+        expect(band, `${genre} ${band}`).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+
+  it("初期値の BPM は、初期値のジャンルの範囲に入る", () => {
+    expect(clampBpmToGenre(DEFAULT_SETTINGS.bpm, DEFAULT_SETTINGS.genre)).toBe(DEFAULT_SETTINGS.bpm);
+  });
+
+  it("設定全体の BPM の上下限は、全ジャンルの範囲をまとめたもの", () => {
+    expect(LIMITS.bpm.min).toBe(Math.min(...GENRES.map((g) => GENRE_BPM_RANGES[g].min)));
+    expect(LIMITS.bpm.max).toBe(Math.max(...GENRES.map((g) => GENRE_BPM_RANGES[g].max)));
   });
 });
