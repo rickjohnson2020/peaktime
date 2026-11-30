@@ -12,3 +12,9 @@ test("取り込みジョブは、認証のないリクエストを拒否する",
   expect(wrong.status()).toBe(401);
   expect(await wrong.json()).toEqual({ error: "Unauthorized" });
 });
+
+test("死活チェックジョブも、認証のないリクエストを拒否する", async ({ request }) => {
+  expect((await request.get("/api/cron/health")).status()).toBe(401);
+  const wrong = await request.get("/api/cron/health", { headers: { authorization: "Bearer test-wrong-secret" } });
+  expect(wrong.status()).toBe(401);
+});

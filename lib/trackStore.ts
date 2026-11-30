@@ -1,7 +1,8 @@
-// 取り込みジョブ用の、tracks テーブルへの読み書き（service role キーで使う。サーバー専用）。
+// cron ジョブ（取り込み・死活チェック）用の、tracks テーブルへの読み書き（service role キーで使う。サーバー専用）。
 import "server-only";
 
-import type { TrackInsert } from "./database.types";
+import type { TrackInsert, TrackUpdate } from "./database.types";
+import type { HealthStore } from "./health";
 import type { TrackStore } from "./ingest";
 import type { ServerSupabaseClient } from "./supabase";
 
@@ -31,6 +32,32 @@ export function createTrackStore(client: ServerSupabaseClient): TrackStore {
         .select("youtube_id");
       if (error) throw new Error(`Failed to insert tracks: ${error.message}`);
       return data.length;
+    },
+  };
+}
+
+export function createHealthStore(client: ServerSupabaseClient): HealthStore {
+  return {
+    async countTracks() {
+      const { count, error } = await client.from("tracks").select("*", { count: "exact", head: true });
+      if (error) throw new Error(`Failed to count tracks: ${error.message}`);
+      return count ?? 0;
+    },
+
+    async oldestTrackIds(limit) {
+      // 未確認（null）を先頭に、確認が古い順。死活チェック用のインデックス（last_checked_at nulls first）を使う
+      const { data, error } = await client
+        .from("tracks")
+        .select("youtube_id")
+        .order("last_checked_at", { ascending: true, nullsFirst: true })
+        .limit(limit);
+      if (error) throw new Error(`Failed to read tracks to check: ${error.message}`);
+      return data.map((row) => row.youtube_id);
+    },
+
+    async updateTrack(youtubeId: string, update: TrackUpdate) {
+      const { error } = await client.from("tracks").update(update).eq("youtube_id", youtubeId);
+      if (error) throw new Error(`Failed to update track: ${error.message}`);
     },
   };
 }
