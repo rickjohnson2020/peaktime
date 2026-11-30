@@ -132,27 +132,27 @@ describe("selectTracks", () => {
   });
 });
 
-describe("collectCandidates（幅ごとに順に読む）", () => {
-  /** 本物（route）と同じく、Staff picks → 再生回数の多い順で200件までしか返さない */
+describe("collectCandidates（幅ごとに読む）", () => {
+  /** 本物（route）と同じく、Staff picks → 再生回数の多い順で200件までしか返さない。同時に読んでいる数も記録する */
   function fakeDb(tracks: CandidateTrack[]) {
     const calls: [number, number][] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
     const fetchWindow = async (min: number, max: number) => {
       calls.push([min, max]);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 1));
+      inFlight--;
       return tracks
         .filter((t) => t.bpm_min !== null && t.bpm_max !== null && t.bpm_min <= max && t.bpm_max >= min)
         .sort((a, b) => Number(b.is_staff_pick) - Number(a.is_staff_pick) || (b.view_count ?? 0) - (a.view_count ?? 0))
         .slice(0, 200);
     };
-    return { fetchWindow, calls };
+    return { fetchWindow, calls, maxInFlight: () => maxInFlight };
   }
 
-  it("±4 で20件そろえば、それ以上広い範囲は読まない", async () => {
-    const db = fakeDb(Array.from({ length: 20 }, () => track(141)));
-    await collectCandidates(db.fetchWindow, query(140));
-    expect(db.calls).toEqual([[136, 144]]);
-  });
-
-  it("足りなければ ±8 → ±12 → ±20 と広げて読む", async () => {
+  it("±4 / ±8 / ±12 / ±20 を同時に読む（キャッシュがないときの往復を1回分にする）", async () => {
     const db = fakeDb([track(140), track(147), track(158)]);
     const candidates = await collectCandidates(db.fetchWindow, query(140));
     expect(db.calls).toEqual([
@@ -161,14 +161,8 @@ describe("collectCandidates（幅ごとに順に読む）", () => {
       [128, 152],
       [120, 160],
     ]);
+    expect(db.maxInFlight()).toBe(4);
     expect(candidates).toHaveLength(3); // 重複して読んだ曲は1件にまとめる
-  });
-
-  it("exclude で除く曲は、そろった件数に数えない", async () => {
-    const tracks = Array.from({ length: 20 }, () => track(140));
-    const db = fakeDb([...tracks, track(146)]);
-    await collectCandidates(db.fetchWindow, query(140, [tracks[0].youtube_id]));
-    expect(db.calls).toHaveLength(2); // 19件しかないので ±8 まで読む
   });
 
   it("一番広い範囲だけを読む方法では取りこぼす、再生回数の少ない近い曲も拾える", async () => {

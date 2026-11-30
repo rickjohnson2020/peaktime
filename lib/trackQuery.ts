@@ -112,15 +112,13 @@ export function selectTracks(
 export type FetchWindow = (minBpm: number, maxBpm: number) => Promise<CandidateTrack[]>;
 
 /**
- * 幅の狭い段階から順に候補を読み、使える曲が MAX_TRACKS 件そろったら止める。
- * 一番広い範囲だけを読むと、再生回数の少ない近い曲を、件数の上限で取りこぼすことがあるため。
+ * すべての幅（±4 / 8 / 12 / 20）の候補を同時に読み、まとめる。
+ * - 一番広い範囲だけを読むと、再生回数の少ない近い曲を、件数の上限で取りこぼすことがあるため、幅ごとに読む。
+ * - 順に読むと、キャッシュがないときにデータベースとの往復が最大4回分かかるので、同時に読んで1回分にする。
  */
 export async function collectCandidates(fetchWindow: FetchWindow, query: TracksQuery): Promise<CandidateTrack[]> {
+  const results = await Promise.all(BPM_WINDOWS.map((w) => fetchWindow(query.bpm - w, query.bpm + w)));
   const byId = new Map<string, CandidateTrack>();
-  for (const w of BPM_WINDOWS) {
-    for (const track of await fetchWindow(query.bpm - w, query.bpm + w)) byId.set(track.youtube_id, track);
-    const usable = [...byId.values()].filter((t) => !query.exclude.has(t.youtube_id));
-    if (usable.length >= MAX_TRACKS) break;
-  }
+  for (const list of results) for (const track of list) byId.set(track.youtube_id, track);
   return [...byId.values()];
 }

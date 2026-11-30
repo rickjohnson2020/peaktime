@@ -2,8 +2,23 @@
 // 用語は CLAUDE.md の「画面上の用語」（Set / Cooldown / Warm-up / Peak / Build-up）に合わせる。
 
 import type { Genre } from "./database.types";
+import type { QuickStartPreset } from "./quickStart";
 import type { BreakMode } from "./settings";
 import type { Phase } from "./timer";
+
+const genreLabels = {
+  techno: "Techno",
+  "hard-techno": "Hard techno",
+  house: "House",
+  "tech-house": "Tech house",
+  trance: "Trance",
+  "drum-and-bass": "Drum & bass",
+} satisfies Record<Genre, string>;
+
+const quickStartNames = { "warm-up": "Warm-up", peak: "Peak" } satisfies Record<QuickStartPreset["id"], string>;
+
+/** クイックスタートの「128 · House · 25/5」 */
+const quickStartDetail = (p: QuickStartPreset) => `${p.bpm} · ${genreLabels[p.genre]} · ${p.workMin}/${p.shortMin}`;
 
 export const copy = {
   appName: "Peaktime",
@@ -38,14 +53,16 @@ export const copy = {
     minutes === 1 ? "1 minute remaining" : `${minutes} minutes remaining`,
 
   /** ジャンルの表示名 */
-  genre: {
-    techno: "Techno",
-    "hard-techno": "Hard techno",
-    house: "House",
-    "tech-house": "Tech house",
-    trance: "Trance",
-    "drum-and-bass": "Drum & bass",
-  } satisfies Record<Genre, string>,
+  genre: genreLabels,
+
+  /** クイックスタート（最初に始めるまで、Start ボタンの下に出す） */
+  quickStart: {
+    label: "Quick start",
+    name: quickStartNames,
+    detail: quickStartDetail,
+    ariaLabel: (p: QuickStartPreset) =>
+      `${quickStartNames[p.id]}, ${p.bpm} BPM, ${genreLabels[p.genre]}, ${p.workMin} minute focus, ${p.shortMin} minute cooldown`,
+  },
 
   /** リングの中の BPM のバッジ（例: "150 BPM · Hard techno"） */
   bpmBadge: (bpm: number, genreLabel: string) => `${bpm} BPM · ${genreLabel}`,

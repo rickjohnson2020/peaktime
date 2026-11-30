@@ -27,6 +27,7 @@ const TICK_INTERVAL_MS = 250;
 
 type Action =
   | { type: "toggle"; now: number }
+  | { type: "startWith"; config: TimerConfig; now: number }
   | { type: "reset"; config: TimerConfig }
   | { type: "skip"; config: TimerConfig; now: number }
   | { type: "tick"; config: TimerConfig; now: number }
@@ -52,6 +53,9 @@ export function timerReducer(state: HookState, action: Action): HookState {
         state,
         state.timer.status === "running" ? pause(state.timer, action.now) : start(state.timer, action.now),
       );
+    case "startWith":
+      // クイックスタート: 新しい設定で最初の作業から始める（設定の反映を待たずに、同じ操作の中で始める）
+      return withTimer(state, start(createTimer(action.config), action.now));
     case "reset":
       return withTimer(state, reset(state.timer, action.config));
     case "skip":
@@ -105,6 +109,8 @@ export function useTimer(config: TimerConfig) {
     transitionCount: state.transitionCount,
     lastTransition: state.lastTransition,
     toggle: useCallback(() => dispatch({ type: "toggle", now: Date.now() }), []),
+    /** 渡した設定で、最初の作業から始める（クイックスタート） */
+    startWith: useCallback((next: TimerConfig) => dispatch({ type: "startWith", config: next, now: Date.now() }), []),
     reset: useCallback(() => dispatch({ type: "reset", config }), [config]),
     skip: useCallback(() => dispatch({ type: "skip", config, now: Date.now() }), [config]),
   };

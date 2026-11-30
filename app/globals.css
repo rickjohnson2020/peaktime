@@ -195,6 +195,51 @@ body {
   .ring-size {
     width: max(220px, min(70vmin, 560px, calc(100dvh - 474px)));
   }
+  /* クイックスタートを出している間（最初に始めるまで）は、その高さ（52px + 間隔10px）だけ小さくする */
+  [data-quick-start] .ring-size {
+    width: max(220px, min(70vmin, 560px, calc(100dvh - 536px)));
+  }
+
+  /* クイックスタート（TASKS.md 3.4）。1行目にステージ名、2行目に「128 · House · 25/5」 */
+  .quick-start {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .quick-start-button {
+    display: grid;
+    justify-items: start;
+    gap: 1px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    min-height: 52px;
+    padding: 6px 16px;
+    cursor: pointer;
+  }
+  .quick-start-button:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--acc);
+  }
+  .quick-start-button:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+  .quick-start-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--acc);
+  }
+  .quick-start-detail {
+    font-size: 12px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 
   /*
    * 縦が短い画面（iPhone の Safari など）でプレーヤーがタイマーの下に来るときは、
@@ -212,6 +257,9 @@ body {
     }
     .ring-size {
       width: max(220px, min(70vmin, 560px, calc(100dvh - 438px)));
+    }
+    [data-quick-start] .ring-size {
+      width: max(220px, min(70vmin, 560px, calc(100dvh - 500px)));
     }
   }
 
@@ -303,6 +351,10 @@ body {
   @media (min-width: 1140px) {
     .ring-size {
       width: min(70vmin, 560px);
+    }
+    /* PC でも、ヘッダー・ボタン・クイックスタート・ツールバーと一緒に縦に収まるようにする */
+    [data-quick-start] .ring-size {
+      width: min(70vmin, 560px, calc(100dvh - 290px));
     }
     .player-card {
       position: fixed;

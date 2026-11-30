@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { fakeTrack, installMusicFakes } from "./helpers/fakes";
+import { fakeTrack, installMusicFakes, waitForHydration } from "./helpers/fakes";
 
 // リングの中の表示（フェーズ名・残り時間・セット数・BPM のバッジ）が、円からはみ出さないこと。
 // iPhone の Safari の表示領域（上下のバーを除いた大きさ）を含めて確かめる。
@@ -77,10 +77,17 @@ test("iPhone SE（Safari）: リングは 220px 以上を保ち、ページを�
   expect(box.y + box.height).toBeLessThanOrEqual(553);
 });
 
-test("iPhone 13〜15（Safari）: スクロールなしで1画面に収まる", async ({ page }) => {
+test("iPhone 13〜15（Safari）: 始めたあとはスクロールなしで1画面に収まる。始める前もクイックスタートは最初の画面に見える", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await installMusicFakes(page, () => [fakeTrack(1)]);
   await page.goto("/");
+  await waitForHydration(page);
+  // 始める前: クイックスタートのぶん少しスクロールが出てもよいが、プリセットはスクロールせずに押せる
+  const quick = (await page.getByRole("group", { name: "Quick start" }).boundingBox())!;
+  expect(quick.y + quick.height).toBeLessThanOrEqual(664);
+
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByRole("group", { name: "Quick start" })).toHaveCount(0);
   const { scrollHeight, innerHeight } = await page.evaluate(() => ({
     scrollHeight: document.documentElement.scrollHeight,
     innerHeight: window.innerHeight,

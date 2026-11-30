@@ -13,6 +13,7 @@ import { unlockChime } from "@/lib/chime";
 import { copy } from "@/lib/copy";
 import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/format";
 import { musicTarget } from "@/lib/musicMode";
+import { applyQuickStart, QUICK_START_PRESETS, type QuickStartPreset } from "@/lib/quickStart";
 import { toTimerConfig } from "@/lib/settings";
 import { remainingMs } from "@/lib/timer";
 import { useFullscreen } from "@/lib/useFullscreen";
@@ -28,6 +29,7 @@ import { Background } from "./Background";
 import { BpmBadge } from "./BpmBadge";
 import { HeaderClock } from "./HeaderClock";
 import { PlayerCard } from "./PlayerCard";
+import { QuickStart } from "./QuickStart";
 import { MusicPanel } from "./Panels/MusicPanel";
 import { SettingsPanel } from "./Panels/SettingsPanel";
 import { TimerPanel } from "./Panels/TimerPanel";
@@ -35,6 +37,9 @@ import { Toolbar, type PanelName } from "./Panels/Toolbar";
 import { ProgressRing } from "./ProgressRing";
 import { Timer } from "./Timer";
 import type { YouTubePlayerHandle } from "./YouTubePlayer";
+
+/** クイックスタートの曲の一覧を、開いたときに先に取っておく（押した操作の中で、すぐ再生を始めるため） */
+const QUICK_START_TARGETS = QUICK_START_PRESETS.map(({ bpm, genre }) => ({ bpm, genre }));
 
 // タイマー画面全体。状態は useTimer / useSettings に任せ、ここは組み立てと表示だけを行う。
 
@@ -51,7 +56,7 @@ export function TimerScreen() {
   const [settings, updateSettings] = useSettings();
   // 設定の中身が変わったときだけ新しい config を作る（useTimer はこの参照の変化で状態を合わせる）
   const config = useMemo(() => toTimerConfig(settings), [settings]);
-  const { state, transitionCount, lastTransition, toggle, reset, skip } = useTimer(config);
+  const { state, transitionCount, lastTransition, toggle, startWith, reset, skip } = useTimer(config);
   const now = useNow(RENDER_INTERVAL_MS);
   const fullscreen = useFullscreen();
   const playerRef = useRef<YouTubePlayerHandle>(null);
@@ -72,7 +77,11 @@ export function TimerScreen() {
     quiet: target.quiet,
     suspended: target.suspended,
     running: state.status === "running",
+    prefetch: QUICK_START_TARGETS,
   });
+
+  /** ページを開いてから一度でも始めたか（始めるまで、クイックスタートを出す） */
+  const [everStarted, setEverStarted] = useState(false);
 
   // Start / Skip のクリック（ユーザー操作）の中で音声を使えるようにしておき、
   // あとで時間切れになったとき（バックグラウンドのタブでも）チャイムを鳴らせるようにする。
@@ -81,8 +90,23 @@ export function TimerScreen() {
     unlockChime();
     if (state.status === "running") music.pause();
     else music.start();
+    setEverStarted(true);
     toggle();
   }, [toggle, state.status, music]);
+
+  // クイックスタート: 設定を入れて保存し、同じ操作の中でタイマーと音楽を始める
+  // （自動再生はユーザー操作の中でしか許されないので、設定の反映を待たない）
+  const quickStart = useCallback(
+    (preset: QuickStartPreset) => {
+      unlockChime();
+      const next = applyQuickStart(settings, preset);
+      updateSettings(next);
+      music.startWith({ bpm: next.bpm, genre: next.genre });
+      startWith(toTimerConfig(next));
+      setEverStarted(true);
+    },
+    [settings, updateSettings, music, startWith],
+  );
   const resetWithAudio = useCallback(() => {
     music.pause();
     reset();
@@ -153,7 +177,12 @@ export function TimerScreen() {
 
   return (
     // data-phase で、休憩中はアクセント色がピーチに変わる（globals.css を参照）
-    <div data-phase={state.phase} className="app-shell relative h-dvh overflow-hidden">
+    // data-quick-start: クイックスタートを出している間は、そのぶんリングを小さくする
+    <div
+      data-phase={state.phase}
+      data-quick-start={everStarted ? undefined : ""}
+      className="app-shell relative h-dvh overflow-hidden"
+    >
       <Background />
       <main className="app-main relative grid min-h-full grid-rows-[auto_1fr_auto] px-[max(4vw,16px)]">
         <header className="flex items-baseline justify-between font-light tracking-[0.02em] text-dim">
@@ -214,6 +243,8 @@ export function TimerScreen() {
               <span aria-hidden="true">{"⏭︎"}</span>
             </button>
           </div>
+
+          {!everStarted && <QuickStart onStart={quickStart} />}
 
           <PlayerCard
             playerRef={playerRef}
