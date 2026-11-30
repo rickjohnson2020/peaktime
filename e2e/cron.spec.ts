@@ -18,3 +18,10 @@ test("死活チェックジョブも、認証のないリクエストを拒否�
   const wrong = await request.get("/api/cron/health", { headers: { authorization: "Bearer test-wrong-secret" } });
   expect(wrong.status()).toBe(401);
 });
+
+test("曲取得 API は、不正なパラメータを 400 で拒否する", async ({ request }) => {
+  const res = await request.get("/api/tracks?bpm=abc&genre=techno");
+  expect(res.status()).toBe(400);
+  expect((await res.json()).error).toContain("bpm");
+  expect((await request.get("/api/tracks?bpm=140&genre=dubstep")).status()).toBe(400);
+});
