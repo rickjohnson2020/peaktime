@@ -41,6 +41,20 @@ export const copy = {
     label: "Panels",
     timer: "Timer",
     settings: "Settings",
+    fullscreen: "Fullscreen",
+    exitFullscreen: "Exit fullscreen",
+    fullscreenHint: "Fullscreen (F)",
+  },
+
+  /** フェーズが時間切れで切り替わったときのブラウザ通知 */
+  notification: {
+    title: {
+      work: "Back to focus",
+      short: "Short cooldown",
+      long: "Long cooldown",
+    } satisfies Record<Phase, string>,
+    body: (minutes: number, setLabel: string | null) =>
+      setLabel ? `${setLabel} · ${minutes} min` : `${minutes} min`,
   },
 
   timerPanel: {
@@ -73,5 +87,6 @@ export const copy = {
     notifications: "Browser notifications",
     notificationsDenied: "Notifications are blocked. Allow them in your browser's site settings.",
     notificationsUnsupported: "This browser doesn't support notifications.",
+    shortcuts: "Shortcuts: Space start/pause · N skip · R reset · F fullscreen",
   },
 } as const;

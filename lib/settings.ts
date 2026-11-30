@@ -19,12 +19,14 @@ export type Settings = {
   breakMode: BreakMode;
   /** 0〜100 */
   volume: number;
+  /** 選んでいる BPM（CLAUDE.md: 90〜180）。BPM を選ぶ画面は Phase 3 で作る */
+  bpm: number;
   chime: boolean;
   /** ブラウザ通知。オンにするのはユーザーが許可したときだけ */
   notifications: boolean;
 };
 
-export type NumericSettingKey = "workMin" | "shortMin" | "longMin" | "rounds" | "volume";
+export type NumericSettingKey = "workMin" | "shortMin" | "longMin" | "rounds" | "volume" | "bpm";
 
 /** 数値の設定の範囲と、＋−ボタン1回で変わる量 */
 export const LIMITS: Record<NumericSettingKey, { min: number; max: number; step: number }> = {
@@ -33,6 +35,7 @@ export const LIMITS: Record<NumericSettingKey, { min: number; max: number; step:
   longMin: { min: 5, max: 60, step: 5 },
   rounds: { min: 1, max: 8, step: 1 },
   volume: { min: 0, max: 100, step: 1 },
+  bpm: { min: 90, max: 180, step: 1 },
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAdvance: true,
   breakMode: "quiet",
   volume: 70,
+  bpm: 128,
   chime: true,
   notifications: false,
 };
@@ -126,6 +130,7 @@ export function parseSettings(raw: unknown): Settings {
     autoAdvance: bool("autoAdvance"),
     breakMode,
     volume: num("volume"),
+    bpm: num("bpm"),
     chime: bool("chime"),
     notifications: bool("notifications"),
   };

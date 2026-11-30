@@ -26,6 +26,7 @@
   --font-sans: var(--font-jost), system-ui, sans-serif;
 }
 
+
 html,
 body {
   height: 100%;
@@ -40,8 +41,8 @@ body {
 }
 
 @layer components {
-  /* 背景のやわらかい光（BeatBackground）。脈打ちは Phase 1.4 で足す */
-  .beat-background {
+  /* 背景のやわらかい光（Background）。ビートに合わせて動かさない */
+  .background-glow {
     position: fixed;
     inset: -20%;
     background:
@@ -52,6 +53,7 @@ body {
     transition: background 1s;
     pointer-events: none;
   }
+
 
   /* タイマーの操作ボタン。タップ領域は 44px 以上 */
   .control {
@@ -218,3 +220,4 @@ body {
     outline-offset: 2px;
   }
 }
+

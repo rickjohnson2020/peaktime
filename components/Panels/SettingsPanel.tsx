@@ -88,6 +88,7 @@ export function SettingsPanel({ id, open, settings, update }: Props) {
           {notificationProblem === "denied" ? t.notificationsDenied : t.notificationsUnsupported}
         </p>
       )}
+      <p className="panel-hint">{t.shortcuts}</p>
     </Panel>
   );
 }

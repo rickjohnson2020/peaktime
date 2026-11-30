@@ -1,16 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+} from "react";
 
+import { unlockChime } from "@/lib/chime";
 import { copy } from "@/lib/copy";
 import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/format";
 import { toTimerConfig } from "@/lib/settings";
 import { remainingMs } from "@/lib/timer";
+import { useFullscreen } from "@/lib/useFullscreen";
 import { useNow } from "@/lib/useNow";
+import { usePhaseAlerts } from "@/lib/usePhaseAlerts";
 import { useSettings } from "@/lib/useSettings";
+import { useShortcuts } from "@/lib/useShortcuts";
 import { useTimer } from "@/lib/useTimer";
+import { useWakeLock } from "@/lib/useWakeLock";
 
-import { BeatBackground } from "./BeatBackground";
+import { Background } from "./Background";
 import { HeaderClock } from "./HeaderClock";
 import { SettingsPanel } from "./Panels/SettingsPanel";
 import { TimerPanel } from "./Panels/TimerPanel";
@@ -29,8 +40,30 @@ export function TimerScreen() {
   const [settings, updateSettings] = useSettings();
   // 設定の中身が変わったときだけ新しい config を作る（useTimer はこの参照の変化で状態を合わせる）
   const config = useMemo(() => toTimerConfig(settings), [settings]);
-  const { state, toggle, reset, skip } = useTimer(config);
+  const { state, transitionCount, lastTransition, toggle, reset, skip } = useTimer(config);
   const now = useNow(RENDER_INTERVAL_MS);
+  const fullscreen = useFullscreen();
+
+  // Start / Skip のクリック（ユーザー操作）の中で音声を使えるようにしておき、
+  // あとで時間切れになったとき（バックグラウンドのタブでも）チャイムを鳴らせるようにする
+  const toggleWithAudio = useCallback(() => {
+    unlockChime();
+    toggle();
+  }, [toggle]);
+  const skipWithAudio = useCallback(() => {
+    unlockChime();
+    skip();
+  }, [skip]);
+
+  usePhaseAlerts({ transitionCount, lastTransition, timer: state, settings });
+  useWakeLock(state.status === "running");
+  useShortcuts({
+    toggle: toggleWithAudio,
+    skip: skipWithAudio,
+    reset,
+    fullscreen: fullscreen.toggle,
+  });
+
 
   const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
   const togglePanel = useCallback(
@@ -75,7 +108,7 @@ export function TimerScreen() {
   return (
     // data-phase で、休憩中はアクセント色がピーチに変わる（globals.css を参照）
     <div data-phase={state.phase} className="relative h-dvh overflow-hidden">
-      <BeatBackground />
+      <Background />
       <main className="relative grid h-full grid-rows-[auto_1fr_auto] px-[max(4vw,16px)] pt-5">
         <header className="flex items-baseline justify-between font-light tracking-[0.02em] text-dim">
           <HeaderClock />
@@ -100,13 +133,13 @@ export function TimerScreen() {
             >
               <span aria-hidden="true">{"↺"}</span>
             </button>
-            <button type="button" className="control control-primary" onClick={toggle}>
+            <button type="button" className="control control-primary" onClick={toggleWithAudio}>
               {startLabel}
             </button>
             <button
               type="button"
               className="control"
-              onClick={skip}
+              onClick={skipWithAudio}
               title={copy.controls.skipHint}
               aria-label={copy.controls.skip}
             >
@@ -123,7 +156,16 @@ export function TimerScreen() {
           </p>
         </section>
 
-        <Toolbar open={openPanel} panelIds={PANEL_IDS} onToggle={togglePanel} />
+        <Toolbar
+          open={openPanel}
+          panelIds={PANEL_IDS}
+          onToggle={togglePanel}
+          fullscreen={{
+            supported: fullscreen.supported,
+            active: fullscreen.isFullscreen,
+            toggle: fullscreen.toggle,
+          }}
+        />
       </main>
 
       <TimerPanel

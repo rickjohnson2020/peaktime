@@ -32,6 +32,7 @@ const custom: Settings = {
   autoAdvance: false,
   breakMode: "slower",
   volume: 42,
+  bpm: 140,
   chime: false,
   notifications: true,
 };
@@ -68,8 +69,8 @@ describe("parseSettings", () => {
   });
 
   it("範囲外の数値は範囲内に収め、step にそろえる", () => {
-    const parsed = parseSettings({ ...custom, workMin: 999, shortMin: 0, rounds: 2.6, longMin: 22 });
-    expect(parsed).toMatchObject({ workMin: 120, shortMin: 1, rounds: 3, longMin: 20 });
+    const parsed = parseSettings({ ...custom, workMin: 999, shortMin: 0, rounds: 2.6, longMin: 22, bpm: 300 });
+    expect(parsed).toMatchObject({ workMin: 120, shortMin: 1, rounds: 3, longMin: 20, bpm: 180 });
   });
 
   it("知らない項目は捨てる（古い版の apiKey など）", () => {
