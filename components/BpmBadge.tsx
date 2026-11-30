@@ -23,8 +23,11 @@ export function BpmBadge({ bpm, genre, panelId, expanded, onClick }: Props) {
       title={copy.bpmBadgeHint}
       onClick={onClick}
     >
-      <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
-      <span>{copy.bpmBadge(bpm, copy.genre[genre])}</span>
+      {/* タップできる範囲（ボタン）は 44px 以上のまま、見える枠（pill）はリングに収まる大きさにする */}
+      <span className="bpm-badge-pill">
+        <span className="size-[7px] shrink-0 rounded-full bg-accent" aria-hidden="true" />
+        <span>{copy.bpmBadge(bpm, copy.genre[genre])}</span>
+      </span>
     </button>
   );
 }

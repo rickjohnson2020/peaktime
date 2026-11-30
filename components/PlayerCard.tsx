@@ -48,25 +48,12 @@ export function PlayerCard(props: Props) {
         <p className="player-card-title" title={title ?? undefined}>
           {hasTrack ? copy.player.nowPlaying(title) : ""}
         </p>
-        <button
-          type="button"
-          className="player-card-button"
-          onClick={onNext}
-          disabled={!hasTrack}
-          aria-label={copy.player.next}
-          title={copy.player.next}
-        >
-          <span aria-hidden="true">{"⏭︎"}</span>
+        {/* アイコンだけだとタイマーの Skip（⏭）と紛らわしいので、文字のボタンにする */}
+        <button type="button" className="player-card-button" onClick={onNext} disabled={!hasTrack}>
+          {copy.player.next}
         </button>
-        <button
-          type="button"
-          className="player-card-button"
-          onClick={onNotForMe}
-          disabled={!hasTrack}
-          aria-label={copy.player.notForMe}
-          title={copy.player.notForMe}
-        >
-          <span aria-hidden="true">{"✕"}</span>
+        <button type="button" className="player-card-button" onClick={onNotForMe} disabled={!hasTrack}>
+          {copy.player.notForMe}
         </button>
       </div>
       <div className="player-card-video">

@@ -16,7 +16,7 @@ const ITEMS: PanelName[] = ["timer", "music", "settings"];
 
 export function Toolbar({ open, panelIds, onToggle, fullscreen }: Props) {
   return (
-    <nav aria-label={copy.toolbar.label} className="flex justify-center gap-1.5 pt-3.5 pb-[18px]">
+    <nav aria-label={copy.toolbar.label} className="app-toolbar flex justify-center gap-1.5">
       {ITEMS.map((name) => (
         <button
           key={name}

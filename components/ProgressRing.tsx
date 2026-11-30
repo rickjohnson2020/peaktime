@@ -14,8 +14,9 @@ type Props = {
 
 export function ProgressRing({ fraction, children }: Props) {
   return (
-    // 大きさは globals.css の .ring-size（プレーヤーの置き場所に合わせて変わる）
-    <div className="ring-size relative aspect-square">
+    // 大きさは globals.css の .ring-size（プレーヤーの置き場所に合わせて変わる）。
+    // @container: 中の文字をリングの幅に合わせて伸び縮みさせる（cqw の基準になる）
+    <div className="ring-size @container relative aspect-square">
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
         <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="3" className="stroke-line" />
         <circle

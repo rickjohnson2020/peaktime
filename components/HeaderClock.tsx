@@ -10,13 +10,13 @@ export function HeaderClock() {
   const now = useNow(1000);
 
   if (now === null) {
-    return <span className="text-[22px] text-ink">--:--</span>;
+    return <span className="header-clock text-ink">--:--</span>;
   }
 
   const date = new Date(now);
   const clock = formatClock(date);
   return (
-    <time dateTime={date.toISOString()} className="text-[22px] text-ink">
+    <time dateTime={date.toISOString()} className="header-clock text-ink">
       {clock.time} {clock.date}
     </time>
   );
