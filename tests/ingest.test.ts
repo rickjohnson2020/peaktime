@@ -52,6 +52,11 @@ describe("parseIsoDuration", () => {
 });
 
 describe("evaluateVideo（CLAUDE.md の絞り込み条件）", () => {
+  it("タイトルに別のジャンルが1つだけ書かれていれば、そのジャンルに付け替える", () => {
+    const result = evaluateVideo(video({ title: "Tech House Club Mix 140 BPM" }), techno140, CHECKED_AT);
+    expect(result.ok && result.track.genre).toBe("tech-house");
+  });
+
   it("すべての条件を満たせば、保存する行を返す", () => {
     expect(evaluateVideo(video(), techno140, CHECKED_AT)).toEqual({
       ok: true,
@@ -76,21 +81,23 @@ describe("evaluateVideo（CLAUDE.md の絞り込み条件）", () => {
     ["ライブ配信中", { liveBroadcastContent: "live" }, "live_or_upcoming"],
     ["40分未満", { duration: "PT39M59S" }, "too_short"],
     ["長さが読めない", { duration: "" }, "too_short"],
-    ["再生回数 5,000 未満", { viewCount: 4_999 }, "too_few_views"],
+    ["再生回数 1,000 未満", { viewCount: 999 }, "too_few_views"],
     ["再生回数が非公開", { viewCount: null }, "too_few_views"],
     ["BPM が読めない", { title: "Techno Mix", description: "great set" }, "no_bpm"],
     ["BPM 帯から ±4 を超える", { title: "Techno Mix 145 BPM" }, "bpm_out_of_band"],
+    ["ジャンル名がどこにもない", { title: "1 Hour Cardio Workout 140 BPM", description: "EDM" }, "genre_mismatch"],
+    ["タイトルに別ジャンルが複数", { title: "Trance & Tech House 140 BPM" }, "genre_mismatch"],
   ] as const)("%s → %s", (_label, overrides, reason) => {
     expect(evaluateVideo(video(overrides), techno140, CHECKED_AT)).toEqual({ ok: false, reason });
   });
 
-  it("境界: ちょうど40分・5,000回・±4 は残す", () => {
-    const v = video({ duration: "PT40M", viewCount: 5_000, title: "Techno 136 BPM" });
+  it("境界: ちょうど40分・1,000回・±4 は残す", () => {
+    const v = video({ duration: "PT40M", viewCount: 1_000, title: "Techno 136 BPM" });
     expect(evaluateVideo(v, techno140, CHECKED_AT).ok).toBe(true);
   });
 
   it("説明文から読んだ BPM も使い、出どころを記録する", () => {
-    const v = video({ title: "Warehouse Session", description: "Tempo: 141 BPM" });
+    const v = video({ title: "Warehouse Session", description: "Dark techno all night. Tempo: 141 BPM" });
     const result = evaluateVideo(v, techno140, CHECKED_AT);
     expect(result.ok && result.track).toMatchObject({ bpm: 141, bpm_source: "description" });
   });

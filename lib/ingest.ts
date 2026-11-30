@@ -6,14 +6,15 @@
 
 import { parseBpm } from "./bpm";
 import type { TrackInsert } from "./database.types";
+import { resolveGenre } from "./genre";
 import { searchQuery, type Combo } from "./rotation";
 import { parseIsoDuration, QuotaExceededError, type VideoInfo } from "./youtube";
 
 /** 絞り込みの条件（CLAUDE.md） */
 export const INGEST_RULES = {
   minDurationSec: 40 * 60,
-  /** あとで調整する */
-  minViews: 5_000,
+  /** 2026-11 に 5,000 から下げた（CLAUDE.md「取り込みジョブ」に理由） */
+  minViews: 1_000,
   /** 読み取った BPM と、検索した BPM 帯との差の上限 */
   maxBandDistance: 4,
 } as const;
@@ -25,7 +26,9 @@ export type DropReason =
   | "too_short"
   | "too_few_views"
   | "no_bpm"
-  | "bpm_out_of_band";
+  | "bpm_out_of_band"
+  /** タイトル・説明文にジャンル名がない、またはどのジャンルか決められない */
+  | "genre_mismatch";
 
 export type Evaluation = { ok: true; track: TrackInsert } | { ok: false; reason: DropReason };
 
@@ -51,6 +54,10 @@ export function evaluateVideo(video: VideoInfo, combo: Combo, checkedAt: string)
     return { ok: false, reason: "bpm_out_of_band" };
   }
 
+  // 検索したジャンルをそのまま使わず、書かれているジャンル名で確かめる（必要なら付け替える）
+  const genre = resolveGenre(video.title, video.description, combo.genre);
+  if (!genre.ok) return { ok: false, reason: "genre_mismatch" };
+
   return {
     ok: true,
     track: {
@@ -61,7 +68,7 @@ export function evaluateVideo(video: VideoInfo, combo: Combo, checkedAt: string)
       view_count: video.viewCount,
       bpm: parsed.bpm,
       bpm_source: parsed.source,
-      genre: combo.genre,
+      genre: genre.genre,
       embeddable: true,
       // videos.list で今確かめたので、確認済みの時刻を入れる（死活チェックの順番に使う）
       last_checked_at: checkedAt,
@@ -110,6 +117,7 @@ function emptyDropped(): Record<DropReason, number> {
     too_few_views: 0,
     no_bpm: 0,
     bpm_out_of_band: 0,
+    genre_mismatch: 0,
   };
 }
 
