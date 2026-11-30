@@ -2,6 +2,7 @@
 // localStorage の中身は信頼できない（古い形式・手で書き換えられた値など）ので、
 // 読み込むときは項目ごとに検証し、不正な項目だけを初期値に戻す。
 
+import { GENRES, type Genre } from "./database.types";
 import type { TimerConfig } from "./timer";
 
 /** 休憩中の音楽: 一時停止 / 音量を下げる（30%） / 遅いミックスに切り替える（CLAUDE.md「Tempo ramp」） */
@@ -19,8 +20,9 @@ export type Settings = {
   breakMode: BreakMode;
   /** 0〜100 */
   volume: number;
-  /** 選んでいる BPM（CLAUDE.md: 90〜180）。BPM を選ぶ画面は Phase 3 で作る */
+  /** 選んでいる BPM（CLAUDE.md: 90〜180） */
   bpm: number;
+  genre: Genre;
   chime: boolean;
   /** ブラウザ通知。オンにするのはユーザーが許可したときだけ */
   notifications: boolean;
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   breakMode: "quiet",
   volume: 70,
   bpm: 128,
+  genre: "techno",
   chime: true,
   notifications: false,
 };
@@ -131,6 +134,7 @@ export function parseSettings(raw: unknown): Settings {
     breakMode,
     volume: num("volume"),
     bpm: num("bpm"),
+    genre: GENRES.includes(src.genre as Genre) ? (src.genre as Genre) : DEFAULT_SETTINGS.genre,
     chime: bool("chime"),
     notifications: bool("notifications"),
   };

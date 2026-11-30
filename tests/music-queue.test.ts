@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import { MAX_START_FRACTION, pickNextTrack, randomStartSeconds, tracksUrl } from "@/lib/musicQueue";
+import { MAX_RECENT, parseIdList, pushId } from "@/lib/trackLists";
+import type { PublicTrack } from "@/lib/trackQuery";
+
+function track(id: string): PublicTrack {
+  return {
+    youtube_id: id.padEnd(11, "x"),
+    title: id,
+    channel_title: "C",
+    duration_sec: 3600,
+    bpm: 140,
+    bpm_min: 140,
+    bpm_max: 140,
+    genre: "techno",
+    is_staff_pick: false,
+  };
+}
+const [a, b, c] = ["aaa", "bbb", "ccc"].map(track);
+const none = { hidden: new Set<string>(), recent: [] as string[], currentId: null };
+
+describe("pickNextTrack", () => {
+  it("API の並び順の先頭を選ぶ", () => {
+    expect(pickNextTrack([a, b, c], none)).toBe(a);
+  });
+
+  it("いらない曲と、今流している曲は選ばない", () => {
+    expect(pickNextTrack([a, b, c], { ...none, hidden: new Set([a.youtube_id]) })).toBe(b);
+    expect(pickNextTrack([a, b, c], { ...none, currentId: a.youtube_id })).toBe(b);
+  });
+
+  it("最近聴いた曲は後回しにする", () => {
+    expect(pickNextTrack([a, b, c], { ...none, recent: [a.youtube_id, b.youtube_id] })).toBe(c);
+  });
+
+  it("全部が最近聴いた曲なら、いちばん前に聴いた曲を選ぶ", () => {
+    const recent = [b.youtube_id, c.youtube_id, a.youtube_id]; // b がいちばん前
+    expect(pickNextTrack([a, b, c], { ...none, recent })).toBe(b);
+    expect(pickNextTrack([a, b, c], { ...none, recent, currentId: b.youtube_id })).toBe(c);
+  });
+
+  it("選べる曲がなければ null", () => {
+    expect(pickNextTrack([], none)).toBeNull();
+    expect(pickNextTrack([a], { ...none, currentId: a.youtube_id })).toBeNull();
+    expect(pickNextTrack([a, b], { ...none, hidden: new Set([a.youtube_id, b.youtube_id]) })).toBeNull();
+  });
+});
+
+describe("randomStartSeconds", () => {
+  it("長さの 0〜40% のどこかから始める", () => {
+    expect(randomStartSeconds(3600, 0)).toBe(0);
+    expect(randomStartSeconds(3600, 0.5)).toBe(720);
+    expect(randomStartSeconds(3600, 0.999999)).toBeLessThan(3600 * MAX_START_FRACTION);
+  });
+
+  it("長さが分からなければ最初から", () => {
+    expect(randomStartSeconds(null, 0.7)).toBe(0);
+    expect(randomStartSeconds(0, 0.7)).toBe(0);
+  });
+
+  it("random が範囲外でも 0〜40% に収める", () => {
+    expect(randomStartSeconds(1000, -1)).toBe(0);
+    expect(randomStartSeconds(1000, 5)).toBe(400);
+  });
+});
+
+describe("tracksUrl", () => {
+  it("BPM とジャンルだけを送る（いらない曲は送らない）", () => {
+    expect(tracksUrl(150, "hard-techno")).toBe("/api/tracks?bpm=150&genre=hard-techno");
+  });
+});
+
+describe("parseIdList / pushId", () => {
+  const id = (n: number) => `vid${String(n).padStart(8, "0")}`;
+
+  it("不正な値は捨て、重複は新しいほうを残す", () => {
+    expect(parseIdList([id(1), "bad", 42, id(2), id(1)], 10)).toEqual([id(2), id(1)]);
+    expect(parseIdList("not a list", 10)).toEqual([]);
+  });
+
+  it("足すと最後（いちばん新しい位置）に入り、すでにあれば最後に移る", () => {
+    expect(pushId([id(1), id(2)], id(3), 10)).toEqual([id(1), id(2), id(3)]);
+    expect(pushId([id(1), id(2)], id(1), 10)).toEqual([id(2), id(1)]);
+  });
+
+  it("上限を超えたら古いものから消す", () => {
+    const full = Array.from({ length: MAX_RECENT }, (_, i) => id(i));
+    const next = pushId(full, id(999), MAX_RECENT);
+    expect(next).toHaveLength(MAX_RECENT);
+    expect(next[0]).toBe(id(1));
+    expect(next.at(-1)).toBe(id(999));
+  });
+});

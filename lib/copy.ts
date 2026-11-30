@@ -1,6 +1,7 @@
 // 画面に出す文言（英語）はすべてここにまとめ、コンポーネントに直書きしない。
 // 用語は CLAUDE.md の「画面上の用語」（Set / Cooldown / Warm-up / Peak / Build-up）に合わせる。
 
+import type { Genre } from "./database.types";
 import type { BreakMode } from "./settings";
 import type { Phase } from "./timer";
 
@@ -36,16 +37,37 @@ export const copy = {
   remainingAnnouncement: (minutes: number) =>
     minutes === 1 ? "1 minute remaining" : `${minutes} minutes remaining`,
 
+  /** ジャンルの表示名 */
+  genre: {
+    techno: "Techno",
+    "hard-techno": "Hard techno",
+    house: "House",
+    "tech-house": "Tech house",
+    trance: "Trance",
+    "drum-and-bass": "Drum & bass",
+  } satisfies Record<Genre, string>,
+
+  /** リングの中の BPM のバッジ（例: "150 BPM · Hard techno"） */
+  bpmBadge: (bpm: number, genreLabel: string) => `${bpm} BPM · ${genreLabel}`,
+  bpmBadgeHint: "Change BPM and genre",
+
   /** プレーヤーのカード */
   player: {
     label: "Music player",
     empty: "Press Start to play a mix",
+    loading: "Finding mixes…",
+    noMixes: "No mixes for this BPM and genre yet. Try another BPM.",
+    loadFailed: "Couldn't load mixes. Check your connection.",
+    nowPlaying: (title: string) => `♪ ${title}`,
+    next: "Next mix",
+    notForMe: "Not for me",
   },
 
   /** 下部のツールバー */
   toolbar: {
     label: "Panels",
     timer: "Timer",
+    music: "Music",
     settings: "Settings",
     fullscreen: "Fullscreen",
     exitFullscreen: "Exit fullscreen",
@@ -78,6 +100,13 @@ export const copy = {
     minutes: (n: number) => `${n} min`,
     decrease: (label: string) => `Decrease ${label}`,
     increase: (label: string) => `Increase ${label}`,
+  },
+
+  musicPanel: {
+    title: "Music",
+    bpm: "BPM",
+    bpmChips: "Common BPMs",
+    genre: "Genre",
   },
 
   settingsPanel: {

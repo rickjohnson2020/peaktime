@@ -15,6 +15,7 @@ import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/form
 import { toTimerConfig } from "@/lib/settings";
 import { remainingMs } from "@/lib/timer";
 import { useFullscreen } from "@/lib/useFullscreen";
+import { useMusic } from "@/lib/useMusic";
 import { useNow } from "@/lib/useNow";
 import { usePhaseAlerts } from "@/lib/usePhaseAlerts";
 import { useSettings } from "@/lib/useSettings";
@@ -23,8 +24,10 @@ import { useTimer } from "@/lib/useTimer";
 import { useWakeLock } from "@/lib/useWakeLock";
 
 import { Background } from "./Background";
+import { BpmBadge } from "./BpmBadge";
 import { HeaderClock } from "./HeaderClock";
 import { PlayerCard } from "./PlayerCard";
+import { MusicPanel } from "./Panels/MusicPanel";
 import { SettingsPanel } from "./Panels/SettingsPanel";
 import { TimerPanel } from "./Panels/TimerPanel";
 import { Toolbar, type PanelName } from "./Panels/Toolbar";
@@ -37,7 +40,11 @@ import type { YouTubePlayerHandle } from "./YouTubePlayer";
 /** 動作中の表示の更新間隔 */
 const RENDER_INTERVAL_MS = 250;
 
-const PANEL_IDS: Record<PanelName, string> = { timer: "panel-timer", settings: "panel-settings" };
+const PANEL_IDS: Record<PanelName, string> = {
+  timer: "panel-timer",
+  music: "panel-music",
+  settings: "panel-settings",
+};
 
 export function TimerScreen() {
   const [settings, updateSettings] = useSettings();
@@ -53,12 +60,27 @@ export function TimerScreen() {
     playerRef.current?.setVolume(settings.volume);
   }, [settings.volume]);
 
+  const music = useMusic({ playerRef, bpm: settings.bpm, genre: settings.genre, volume: settings.volume });
+
   // Start / Skip のクリック（ユーザー操作）の中で音声を使えるようにしておき、
-  // あとで時間切れになったとき（バックグラウンドのタブでも）チャイムを鳴らせるようにする
+  // あとで時間切れになったとき（バックグラウンドのタブでも）チャイムを鳴らせるようにする。
+  // 音楽の再生も、自動再生の制限があるので、この操作の中で始める
   const toggleWithAudio = useCallback(() => {
     unlockChime();
+    if (state.status === "running") music.pause();
+    else music.start();
     toggle();
-  }, [toggle]);
+  }, [toggle, state.status, music]);
+  const resetWithAudio = useCallback(() => {
+    music.pause();
+    reset();
+  }, [reset, music]);
+
+  // 時間切れで次のフェーズに止まった状態で入ったとき（自動で次へ進まない設定）は、音楽も止める
+  const { pause: pauseMusic } = music;
+  useEffect(() => {
+    if (state.status === "idle") pauseMusic();
+  }, [state.status, state.phase, pauseMusic]);
   const skipWithAudio = useCallback(() => {
     unlockChime();
     skip();
@@ -69,10 +91,9 @@ export function TimerScreen() {
   useShortcuts({
     toggle: toggleWithAudio,
     skip: skipWithAudio,
-    reset,
+    reset: resetWithAudio,
     fullscreen: fullscreen.toggle,
   });
-
 
   const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
   const togglePanel = useCallback(
@@ -121,6 +142,10 @@ export function TimerScreen() {
       <main className="relative grid h-full grid-rows-[auto_1fr_auto] px-[max(4vw,16px)] pt-5">
         <header className="flex items-baseline justify-between font-light tracking-[0.02em] text-dim">
           <HeaderClock />
+          {/* 再生中の曲名（CLAUDE.md: 上部に小さな時計と再生中の曲名）。信頼できないテキストなので文字としてだけ出す */}
+          {music.current?.title && (
+            <span className="ml-4 max-w-[45vw] truncate text-[13px]">{copy.player.nowPlaying(music.current.title)}</span>
+          )}
         </header>
 
         <section
@@ -130,13 +155,20 @@ export function TimerScreen() {
           <h1 className="sr-only">{copy.appName}</h1>
           <ProgressRing fraction={remainingFraction(left, state.durationMs)}>
             <Timer phase={state.phase} remainingMs={left} round={state.round} rounds={config.rounds} />
+            <BpmBadge
+              bpm={settings.bpm}
+              genre={settings.genre}
+              panelId={PANEL_IDS.music}
+              expanded={openPanel === "music"}
+              onClick={() => togglePanel("music")}
+            />
           </ProgressRing>
 
           <div className="mt-2 flex justify-center gap-3">
             <button
               type="button"
               className="control"
-              onClick={reset}
+              onClick={resetWithAudio}
               title={copy.controls.resetHint}
               aria-label={copy.controls.reset}
             >
@@ -157,8 +189,16 @@ export function TimerScreen() {
             </button>
           </div>
 
-          {/* 曲の読み込みと再生は Phase 3.2 でつなぐ */}
-          <PlayerCard playerRef={playerRef} hasTrack={false} initialVolume={settings.volume} />
+          <PlayerCard
+            playerRef={playerRef}
+            title={music.current ? (music.current.title ?? music.current.youtube_id) : null}
+            status={music.status}
+            initialVolume={settings.volume}
+            onNext={music.next}
+            onNotForMe={music.notForMe}
+            onStateChange={music.onPlayerStateChange}
+            onError={music.onPlayerError}
+          />
 
           {/* スクリーンリーダー向け: 残り時間は1分に1回だけ、控えめに伝える */}
           <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -183,6 +223,12 @@ export function TimerScreen() {
       <TimerPanel
         id={PANEL_IDS.timer}
         open={openPanel === "timer"}
+        settings={settings}
+        update={updateSettings}
+      />
+      <MusicPanel
+        id={PANEL_IDS.music}
+        open={openPanel === "music"}
         settings={settings}
         update={updateSettings}
       />

@@ -1,34 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { FAKE_IFRAME_API, fakeTrack } from "./helpers/fakes";
+
 // プレーヤーのカード（Phase 3.1）。YouTube の規約: 常に見える状態で 200×200px 以上。
 // YouTube のスクリプトは偽物に差し替える（ネットワークに依存せず、呼び出しを記録できる）。
-
-const FAKE_IFRAME_API = `
-  window.__yt = { created: [], volumes: [] };
-  window.YT = {
-    Player: class {
-      constructor(el, opts) {
-        window.__yt.created.push(opts.playerVars);
-        const iframe = document.createElement("iframe");
-        iframe.title = "fake player";
-        el.replaceWith(iframe);
-        setTimeout(() => opts.events.onReady({ target: this }), 0);
-      }
-      setVolume(v) { window.__yt.volumes.push(v); }
-      loadVideoById() {}
-      cueVideoById() {}
-      playVideo() {}
-      pauseVideo() {}
-      destroy() {}
-    },
-  };
-  window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
-`;
 
 async function openWithFakeYouTube(page: Page) {
   await page.route("https://www.youtube.com/iframe_api", (route) =>
     route.fulfill({ contentType: "text/javascript", body: FAKE_IFRAME_API }),
   );
+  await page.route("**/api/tracks?*", (route) => route.fulfill({ json: { tracks: [fakeTrack(1)], widenedTo: 4 } }));
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Music player" })).toBeVisible();
 }
@@ -47,9 +28,12 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await openWithFakeYouTube(page);
 
-    const card = (await page.getByRole("region", { name: "Music player" }).boundingBox())!;
-    expect(card.width).toBeGreaterThanOrEqual(200);
-    expect(card.height).toBeGreaterThanOrEqual(200);
+    const cardLocator = page.getByRole("region", { name: "Music player" });
+    const card = (await cardLocator.boundingBox())!;
+    // プレーヤー本体（iframe）が 200×200 以上
+    const video = (await cardLocator.locator("iframe").boundingBox())!;
+    expect(video.width).toBeGreaterThanOrEqual(200);
+    expect(video.height).toBeGreaterThanOrEqual(200);
     // 画面の外にはみ出していない
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.y).toBeGreaterThanOrEqual(0);

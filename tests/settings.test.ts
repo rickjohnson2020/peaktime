@@ -33,6 +33,7 @@ const custom: Settings = {
   breakMode: "slower",
   volume: 42,
   bpm: 140,
+  genre: "hard-techno",
   chime: false,
   notifications: true,
 };
@@ -56,6 +57,7 @@ describe("parseSettings", () => {
       ...custom,
       workMin: "40", // 型が違う
       breakMode: "loud", // 知らない値
+      genre: "dubstep", // 知らないジャンル
       chime: 1, // 型が違う
       volume: Number.NaN,
     });
@@ -63,6 +65,7 @@ describe("parseSettings", () => {
       ...custom,
       workMin: DEFAULT_SETTINGS.workMin,
       breakMode: DEFAULT_SETTINGS.breakMode,
+      genre: DEFAULT_SETTINGS.genre,
       chime: DEFAULT_SETTINGS.chime,
       volume: DEFAULT_SETTINGS.volume,
     });

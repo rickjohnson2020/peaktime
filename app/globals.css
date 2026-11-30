@@ -95,6 +95,30 @@ body {
     padding: 0;
   }
 
+  /* リングの中の BPM のバッジ。押すと Music パネルが開く */
+  .bpm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    cursor: pointer;
+  }
+  .bpm-badge:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .bpm-badge:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
   /* 下部のツールバー */
   .toolbar-button {
     font: inherit;
@@ -122,7 +146,7 @@ body {
 
   /* 進捗リングの大きさ。プレーヤーがタイマーの下に来る画面幅では、縦に収まるよう小さくする */
   .ring-size {
-    width: min(70vmin, 560px, calc(100dvh - 430px));
+    width: min(70vmin, 560px, calc(100dvh - 474px));
   }
 
   /*
@@ -133,12 +157,56 @@ body {
    */
   .player-card {
     position: relative;
+    display: flex;
+    flex-direction: column;
     width: min(100%, 356px);
-    height: 200px;
     margin-top: 12px;
     border: 1px solid var(--line);
     border-radius: 12px;
     overflow: hidden;
+    background: rgba(18, 24, 40, 0.86);
+  }
+  /* 上の1行: 曲名・次の曲・この曲はいらない */
+  .player-card-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 44px;
+    padding-left: 12px;
+  }
+  .player-card-title {
+    flex: 1;
+    margin: 0;
+    overflow: hidden;
+    color: var(--dim);
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .player-card-button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+  }
+  .player-card-button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .player-card-button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .player-card-button:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: -2px;
+  }
+  /* プレーヤー本体は 200px 以上（YouTube の規約） */
+  .player-card-video {
+    position: relative;
+    height: 200px;
     background: #000;
   }
   .player-card-empty {
