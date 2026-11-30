@@ -26,7 +26,7 @@ test("すべての設定がリロード後も残る", async ({ page }) => {
   await expect(page.getByText("Set 1 of 3")).toBeVisible();
 
   // --- Settings パネル（開くと Timer パネルは閉じる） ---
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(timerPanel).toBeHidden();
   const settingsPanel = page.getByRole("region", { name: "Settings" });
   await settingsPanel.getByLabel("Music during cooldowns").selectOption("slower");
@@ -51,7 +51,7 @@ test("すべての設定がリロード後も残る", async ({ page }) => {
   // 55/11 はプリセットに一致しないので、どのプリセットも選ばれていない
   await expect(timerPanel.locator('[aria-pressed="true"]')).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(settingsPanel.getByLabel("Music during cooldowns")).toHaveValue("slower");
   await expect(settingsPanel.getByLabel("Volume", { exact: true })).toHaveValue("42");
   await expect(settingsPanel.getByLabel("Chime on phase change")).not.toBeChecked();
@@ -60,7 +60,7 @@ test("すべての設定がリロード後も残る", async ({ page }) => {
 
 test("Escape でパネルを閉じ、フォーカスがツールバーのボタンに戻る", async ({ page }) => {
   await page.goto("/");
-  const toggle = page.getByRole("button", { name: "Settings" });
+  const toggle = page.getByRole("button", { name: "Settings", exact: true });
   await toggle.click();
   await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -77,7 +77,7 @@ test("通知が拒否されたら、オンにならずに理由を表示する",
   await page.evaluate(() => {
     Object.defineProperty(Notification, "permission", { get: () => "denied" });
   });
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const panel = page.getByRole("region", { name: "Settings" });
   await panel.getByLabel("Browser notifications").click();
   await expect(panel.getByLabel("Browser notifications")).not.toBeChecked();

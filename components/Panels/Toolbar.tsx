@@ -8,7 +8,7 @@ export type PanelName = "timer" | "music" | "settings";
 type Props = {
   open: PanelName | null;
   panelIds: Record<PanelName, string>;
-  onToggle: (name: PanelName) => void;
+  onToggle: (name: PanelName, opener: HTMLElement) => void;
   fullscreen: { supported: boolean; active: boolean; toggle: () => void };
 };
 
@@ -25,7 +25,7 @@ export function Toolbar({ open, panelIds, onToggle, fullscreen }: Props) {
           className="toolbar-button"
           aria-expanded={open === name}
           aria-controls={panelIds[name]}
-          onClick={() => onToggle(name)}
+          onClick={(e) => onToggle(name, e.currentTarget)}
         >
           {copy.toolbar[name]}
         </button>

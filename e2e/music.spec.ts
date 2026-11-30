@@ -89,9 +89,9 @@ test("リングのバッジから Music パネルを開いて BPM とジャン�
   await expect.poll(() => fakes.requests).toContain("?bpm=150&genre=hard-techno");
 
   // 3秒でフェードアウト → 読み込み → 3秒でフェードイン
-  await page.clock.fastForward(3_100);
+  await page.clock.runFor(3_100);
   await expect.poll(async () => (await loads(page)).at(-1)?.id).toBe(hard[0].youtube_id);
-  await page.clock.fastForward(3_100);
+  await page.clock.runFor(3_100);
   const volumes = await page.evaluate(() => (window as unknown as { __yt: { volumes: number[] } }).__yt.volumes);
   expect(volumes).toContain(0);
   expect(volumes.at(-1)).toBe(70);

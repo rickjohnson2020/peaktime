@@ -12,6 +12,7 @@ import {
 import { unlockChime } from "@/lib/chime";
 import { copy } from "@/lib/copy";
 import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/format";
+import { musicTarget } from "@/lib/musicMode";
 import { toTimerConfig } from "@/lib/settings";
 import { remainingMs } from "@/lib/timer";
 import { useFullscreen } from "@/lib/useFullscreen";
@@ -55,12 +56,22 @@ export function TimerScreen() {
   const fullscreen = useFullscreen();
   const playerRef = useRef<YouTubePlayerHandle>(null);
 
-  // 設定の音量をプレーヤーに反映する（休憩中に音量を下げる処理は Phase 3.3）
-  useEffect(() => {
-    playerRef.current?.setVolume(settings.volume);
-  }, [settings.volume]);
-
-  const music = useMusic({ playerRef, bpm: settings.bpm, genre: settings.genre, volume: settings.volume });
+  // 今流すべき音楽（休憩中は、設定に応じて一時停止 / 音量30% / 遅いミックス）
+  const target = musicTarget({
+    phase: state.phase,
+    breakMode: settings.breakMode,
+    bpm: settings.bpm,
+    volume: settings.volume,
+  });
+  const music = useMusic({
+    playerRef,
+    bpm: target.bpm,
+    genre: settings.genre,
+    volume: target.volume,
+    quiet: target.quiet,
+    suspended: target.suspended,
+    running: state.status === "running",
+  });
 
   // Start / Skip のクリック（ユーザー操作）の中で音声を使えるようにしておき、
   // あとで時間切れになったとき（バックグラウンドのタブでも）チャイムを鳴らせるようにする。
@@ -96,18 +107,22 @@ export function TimerScreen() {
   });
 
   const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
-  const togglePanel = useCallback(
-    (name: PanelName) => setOpenPanel((current) => (current === name ? null : name)),
-    [],
-  );
+  /** パネルを開いたボタン（Escape で閉じたとき、フォーカスをここに戻す） */
+  const panelOpenerRef = useRef<HTMLElement | null>(null);
+  const togglePanel = useCallback((name: PanelName, opener?: HTMLElement) => {
+    panelOpenerRef.current = opener ?? null;
+    setOpenPanel((current) => (current === name ? null : name));
+  }, []);
 
-  // Escape でパネルを閉じ、フォーカスをツールバーのボタンに戻す
+  // Escape でパネルを閉じ、フォーカスをパネルを開いたボタン（なければツールバーのボタン）に戻す
   useEffect(() => {
     if (openPanel === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setOpenPanel(null);
-      document.querySelector<HTMLElement>(`[data-panel-toggle="${openPanel}"]`)?.focus();
+      const opener =
+        panelOpenerRef.current ?? document.querySelector<HTMLElement>(`nav [data-panel-toggle="${openPanel}"]`);
+      opener?.focus();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -154,13 +169,23 @@ export function TimerScreen() {
         >
           <h1 className="sr-only">{copy.appName}</h1>
           <ProgressRing fraction={remainingFraction(left, state.durationMs)}>
-            <Timer phase={state.phase} remainingMs={left} round={state.round} rounds={config.rounds} />
+            {/* 時間を押すと Timer パネルが開く（BPM のバッジと同じ考え方）。開始・停止は Start ボタンと Space キーで行う */}
+            <button
+              type="button"
+              className="timer-button"
+              aria-label={copy.timerButton}
+              aria-expanded={openPanel === "timer"}
+              aria-controls={PANEL_IDS.timer}
+              onClick={(e) => togglePanel("timer", e.currentTarget)}
+            >
+              <Timer phase={state.phase} remainingMs={left} round={state.round} rounds={config.rounds} />
+            </button>
             <BpmBadge
-              bpm={settings.bpm}
+              bpm={target.bpm}
               genre={settings.genre}
               panelId={PANEL_IDS.music}
               expanded={openPanel === "music"}
-              onClick={() => togglePanel("music")}
+              onClick={(e) => togglePanel("music", e.currentTarget)}
             />
           </ProgressRing>
 

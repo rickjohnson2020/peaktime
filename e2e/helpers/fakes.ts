@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 // E2E 用の偽物: YouTube の IFrame API と、曲取得 API（/api/tracks）。
 // ネットワークに依存せず、プレーヤーへの呼び出しを window.__yt に記録する。
@@ -87,3 +87,11 @@ export const fireYt = (page: Page, kind: "ended" | "error") =>
     if (k === "ended") yt.events.onStateChange({ target: yt.player, data: 0 });
     else yt.events.onError({ target: yt.player, data: 150 });
   }, kind);
+
+/**
+ * ブラウザ側の準備（ハイドレーション）が終わるまで待つ。ヘッダーの時計は、準備ができてから
+ * "--:--" が実際の時刻に変わるので、それを目印にする（キー操作のショートカットなどは、準備の前だと届かない）。
+ */
+export async function waitForHydration(page: Page) {
+  await expect(page.locator(".header-clock")).not.toHaveText("--:--");
+}

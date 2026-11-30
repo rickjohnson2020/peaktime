@@ -50,6 +50,8 @@ export const copy = {
   /** リングの中の BPM のバッジ（例: "150 BPM · Hard techno"） */
   bpmBadge: (bpm: number, genreLabel: string) => `${bpm} BPM · ${genreLabel}`,
   bpmBadgeHint: "Change BPM and genre",
+  /** リングの中の時間（押すと Timer パネルが開く）。時間を名前に含めると毎秒読み上げられるので、固定の名前にする */
+  timerButton: "Timer settings",
 
   /** プレーヤーのカード */
   player: {

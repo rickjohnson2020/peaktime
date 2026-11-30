@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 import { copy } from "@/lib/copy";
 import type { Genre } from "@/lib/database.types";
 
@@ -9,7 +11,7 @@ type Props = {
   genre: Genre;
   panelId: string;
   expanded: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 };
 
 export function BpmBadge({ bpm, genre, panelId, expanded, onClick }: Props) {

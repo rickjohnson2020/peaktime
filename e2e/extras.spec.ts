@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { waitForHydration } from "./helpers/fakes";
+
 // Phase 1.4: チャイム・通知・Wake Lock・全画面・ショートカット
 
 /** 時間・音・通知・Wake Lock を記録用の偽物に差し替える（ページを開く前に呼ぶ） */
@@ -117,6 +119,7 @@ test("チャイムをオフにすると鳴らない", async ({ page }) => {
 test("ショートカット: Space / N / R（入力中とボタン上の Space では二重に反応しない）", async ({ page }) => {
   await installFakes(page);
   await page.goto("/");
+  await waitForHydration(page); // ショートカットが登録される前に押さない
   const main = page.getByRole("main");
 
   await page.keyboard.press("Space");
@@ -135,7 +138,7 @@ test("ショートカット: Space / N / R（入力中とボタン上の Space �
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
 
   // 設定の選択肢を操作中は N で進まない
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Music during cooldowns").focus();
   await page.keyboard.press("n");
   await expect(main.getByText("Short cooldown", { exact: true })).toBeVisible();

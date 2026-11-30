@@ -95,6 +95,26 @@ body {
     padding: 0;
   }
 
+  /* リングの中の時間。押すと Timer パネルが開く。枠は付けず（画面は静か）、マウスやフォーカスのときだけ反応する */
+  .timer-button {
+    display: block;
+    padding: 1cqw 3cqw;
+    font: inherit;
+    color: inherit;
+    text-align: center;
+    background: none;
+    border: 0;
+    border-radius: 16px;
+    cursor: pointer;
+  }
+  .timer-button:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .timer-button:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
   /* リングの中の BPM のバッジ。押すと Music パネルが開く */
   .bpm-badge {
     display: inline-flex;
