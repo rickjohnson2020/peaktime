@@ -46,6 +46,15 @@ export type TickResult = {
   transitions: PhaseTransition[];
 };
 
+/** 初期設定（25/5、長い休憩15分、4セット、自動で次へ）。設定の保存は Phase 1.3 で入れる */
+export const DEFAULT_TIMER_CONFIG: TimerConfig = {
+  workSec: 25 * 60,
+  shortSec: 5 * 60,
+  longSec: 15 * 60,
+  rounds: 4,
+  autoAdvance: true,
+};
+
 /** 追いつき処理の上限。設定が正しければ届かないが、無限ループを確実に防ぐ */
 const MAX_CATCH_UP_TRANSITIONS = 10_000;
 
