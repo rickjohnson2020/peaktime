@@ -168,9 +168,12 @@ body {
     padding: 14px 0 18px;
   }
 
-  /* 進捗リングの大きさ。プレーヤーがタイマーの下に来る画面幅では、縦に収まるよう小さくする */
+  /*
+   * 進捗リングの大きさ。プレーヤーがタイマーの下に来る画面幅では、縦に収まるよう小さくする。
+   * ただし 220px より小さくはしない（それでも収まらない短い画面では、ページを縦にスクロールできるようにする）
+   */
   .ring-size {
-    width: min(70vmin, 560px, calc(100dvh - 474px));
+    width: max(220px, min(70vmin, 560px, calc(100dvh - 474px)));
   }
 
   /*
@@ -188,7 +191,7 @@ body {
       padding: 4px 0 8px;
     }
     .ring-size {
-      width: min(70vmin, 560px, calc(100dvh - 438px));
+      width: max(220px, min(70vmin, 560px, calc(100dvh - 438px)));
     }
   }
 
@@ -390,3 +393,19 @@ body {
   }
 }
 
+/*
+ * プレーヤーがタイマーの下に来る画面幅では、中身が画面より高いときだけ、ページが縦にスクロールする
+ * （iPhone SE などの短い画面。プレーヤーはスクロールすれば見える）。
+ * レイヤーの外に置く: body の overflow: hidden（レイヤーの外）と、
+ * Tailwind のユーティリティ（h-dvh / overflow-hidden）より優先させるため。
+ */
+@media (max-width: 1139px) {
+  body {
+    overflow-y: auto;
+  }
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+}

@@ -6,6 +6,7 @@ import { fakeTrack, installMusicFakes } from "./helpers/fakes";
 // iPhone の Safari の表示領域（上下のバーを除いた大きさ）を含めて確かめる。
 
 const VIEWPORTS = [
+  { name: "iPhone SE（Safari）", width: 375, height: 553 },
   { name: "iPhone 13〜15（Safari）", width: 390, height: 664 },
   { name: "Android（360×740）", width: 360, height: 740 },
   { name: "タブレット", width: 900, height: 700 },
@@ -52,3 +53,37 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+test("iPhone SE（Safari）: リングは 220px 以上を保ち、ページを縦にスクロールしてプレーヤーまで届く", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await installMusicFakes(page, () => [fakeTrack(1)]);
+  await page.goto("/");
+
+  const ring = (await page.locator(".ring-size").boundingBox())!;
+  expect(ring.width).toBeGreaterThanOrEqual(220);
+
+  const { scrollHeight, innerHeight } = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+  }));
+  expect(scrollHeight).toBeGreaterThan(innerHeight);
+
+  // スクロールすれば、プレーヤー（200×200 以上）が画面の中に収まる
+  const iframe = page.getByRole("region", { name: "Music player" }).locator("iframe");
+  await iframe.scrollIntoViewIfNeeded();
+  const box = (await iframe.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(200);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(553);
+});
+
+test("iPhone 13〜15（Safari）: スクロールなしで1画面に収まる", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await installMusicFakes(page, () => [fakeTrack(1)]);
+  await page.goto("/");
+  const { scrollHeight, innerHeight } = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+  }));
+  expect(scrollHeight).toBeLessThanOrEqual(innerHeight);
+});

@@ -137,9 +137,9 @@ export function TimerScreen() {
 
   return (
     // data-phase で、休憩中はアクセント色がピーチに変わる（globals.css を参照）
-    <div data-phase={state.phase} className="relative h-dvh overflow-hidden">
+    <div data-phase={state.phase} className="app-shell relative h-dvh overflow-hidden">
       <Background />
-      <main className="app-main relative grid h-full grid-rows-[auto_1fr_auto] px-[max(4vw,16px)]">
+      <main className="app-main relative grid min-h-full grid-rows-[auto_1fr_auto] px-[max(4vw,16px)]">
         <header className="flex items-baseline justify-between font-light tracking-[0.02em] text-dim">
           <HeaderClock />
           {/* 再生中の曲名（CLAUDE.md: 上部に小さな時計と再生中の曲名）。信頼できないテキストなので文字としてだけ出す */}
