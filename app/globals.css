@@ -120,6 +120,53 @@ body {
     outline-offset: 2px;
   }
 
+  /* 進捗リングの大きさ。プレーヤーがタイマーの下に来る画面幅では、縦に収まるよう小さくする */
+  .ring-size {
+    width: min(70vmin, 560px, calc(100dvh - 430px));
+  }
+
+  /*
+   * プレーヤーのカード（PlayerCard）。YouTube の規約で、常に見える状態で 200×200px 以上を保つ。
+   * - 1140px 未満: タイマーのボタンの下（スマホでは画面幅いっぱい）
+   * - 1140px 以上: 右下に固定。パネルの幅を「画面幅 − プレーヤーの幅と余白の2倍（776px）」までに抑え、
+   *   中央のパネルと右下のプレーヤーが重ならないようにする（パネルがプレーヤーを隠さない）
+   */
+  .player-card {
+    position: relative;
+    width: min(100%, 356px);
+    height: 200px;
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+  }
+  .player-card-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 16px;
+    color: var(--dim);
+    font-size: 14px;
+    text-align: center;
+    background: rgba(10, 14, 26, 0.92);
+  }
+  @media (min-width: 1140px) {
+    .ring-size {
+      width: min(70vmin, 560px);
+    }
+    .player-card {
+      position: fixed;
+      right: 16px;
+      bottom: 18px;
+      width: 356px;
+      margin: 0;
+      z-index: 6;
+    }
+  }
+
   /* ツールバーから開くパネル */
   .panel {
     position: fixed;
@@ -138,6 +185,12 @@ body {
   }
   .panel[hidden] {
     display: none;
+  }
+  /* プレーヤーを右下に固定する幅では、パネルがプレーヤーと重ならない幅に抑える（.player-card を参照） */
+  @media (min-width: 1140px) {
+    .panel {
+      width: min(560px, calc(100vw - 776px));
+    }
   }
   .panel-title {
     font-size: 17px;

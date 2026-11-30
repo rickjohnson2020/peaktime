@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
 } from "react";
@@ -23,11 +24,13 @@ import { useWakeLock } from "@/lib/useWakeLock";
 
 import { Background } from "./Background";
 import { HeaderClock } from "./HeaderClock";
+import { PlayerCard } from "./PlayerCard";
 import { SettingsPanel } from "./Panels/SettingsPanel";
 import { TimerPanel } from "./Panels/TimerPanel";
 import { Toolbar, type PanelName } from "./Panels/Toolbar";
 import { ProgressRing } from "./ProgressRing";
 import { Timer } from "./Timer";
+import type { YouTubePlayerHandle } from "./YouTubePlayer";
 
 // タイマー画面全体。状態は useTimer / useSettings に任せ、ここは組み立てと表示だけを行う。
 
@@ -43,6 +46,12 @@ export function TimerScreen() {
   const { state, transitionCount, lastTransition, toggle, reset, skip } = useTimer(config);
   const now = useNow(RENDER_INTERVAL_MS);
   const fullscreen = useFullscreen();
+  const playerRef = useRef<YouTubePlayerHandle>(null);
+
+  // 設定の音量をプレーヤーに反映する（休憩中に音量を下げる処理は Phase 3.3）
+  useEffect(() => {
+    playerRef.current?.setVolume(settings.volume);
+  }, [settings.volume]);
 
   // Start / Skip のクリック（ユーザー操作）の中で音声を使えるようにしておき、
   // あとで時間切れになったとき（バックグラウンドのタブでも）チャイムを鳴らせるようにする
@@ -147,6 +156,9 @@ export function TimerScreen() {
               <span aria-hidden="true">{"⏭︎"}</span>
             </button>
           </div>
+
+          {/* 曲の読み込みと再生は Phase 3.2 でつなぐ */}
+          <PlayerCard playerRef={playerRef} hasTrack={false} initialVolume={settings.volume} />
 
           {/* スクリーンリーダー向け: 残り時間は1分に1回だけ、控えめに伝える */}
           <p className="sr-only" aria-live="polite" aria-atomic="true">

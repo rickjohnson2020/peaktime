@@ -31,7 +31,8 @@ export function findHardcodedCopy(source: string): string[] {
 
   // JSX のテキスト: >Start< のように、タグの間に英字が直接書かれているもの。
   // コード（a > b && c < d、() => ...）の誤検出を避けるため、コードに使う記号を含むものは除く
-  for (const m of src.matchAll(/>([^<>{}]*)</g)) {
+  // 「=>」の「>」（アロー関数・関数の型）は JSX のタグではないので除く（例: `=> Promise<void>`）
+  for (const m of src.matchAll(/(?<!=)>([^<>{}]*)</g)) {
     const text = m[1].trim();
     if (/[A-Za-z]{2,}/.test(text) && !/[(){};=&|]/.test(text)) hits.push(`>${text}<`);
   }
@@ -68,6 +69,7 @@ describe("文言の直書きチェック（Phase 1.2b）", () => {
       {/* <b>Note</b> */}
       const ok = a > b && c < d;
       const f = (x: Array<string>) => x.length > 0 ? x : null;
+      type Handle = { fadeTo: (volume: number) => Promise<void> };
       <span aria-hidden="true">{"\\u21BA"}</span>
       <span>↺</span>
       <span>: 12</span>

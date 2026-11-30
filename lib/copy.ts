@@ -36,6 +36,12 @@ export const copy = {
   remainingAnnouncement: (minutes: number) =>
     minutes === 1 ? "1 minute remaining" : `${minutes} minutes remaining`,
 
+  /** プレーヤーのカード */
+  player: {
+    label: "Music player",
+    empty: "Press Start to play a mix",
+  },
+
   /** 下部のツールバー */
   toolbar: {
     label: "Panels",
