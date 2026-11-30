@@ -90,3 +90,16 @@ export function estimateIngestUnits(searches: number): number {
 export function searchQuery(combo: Combo): string {
   return `${combo.band} bpm ${combo.genre.replaceAll("-", " ")} mix`;
 }
+
+/**
+ * 手動実行用: クエリ文字列の band と genre から組み合わせを作る。
+ * どちらもなければ null（その日のローテーションを使う）。不正なら RangeError。
+ * 手動実行では、GENRE_BANDS にない組み合わせも試せるようにする。
+ */
+export function parseComboParams(band: string | null, genre: string | null): Combo | null {
+  if (band === null && genre === null) return null;
+  const b = Number(band);
+  if (!BPM_BANDS.includes(b as BpmBand)) throw new RangeError(`Invalid band: ${band}`);
+  if (!genre || !(genre in GENRE_BANDS)) throw new RangeError(`Invalid genre: ${genre}`);
+  return { band: b as BpmBand, genre: genre as Genre };
+}
