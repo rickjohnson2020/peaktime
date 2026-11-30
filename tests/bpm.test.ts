@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findBpmMentions, parseBpm } from "@/lib/bpm";
+import { bpmDistance, findBpmMentions, parseBpm } from "@/lib/bpm";
 
 // タイトルと説明文は、実際にありそうな形を手で書いたダミー（API のレスポンスは保存しない: CLAUDE.md）
 
@@ -17,7 +17,7 @@ describe("parseBpm: タイトルから読む", () => {
     ["melodic techno 124BPM sunset mix", 124],
     ["Tech House Mix 126.5 BPM", 127], // 小数は四捨五入
   ])("%s → %i", (title, bpm) => {
-    expect(parseBpm(title, "")).toEqual({ bpm, source: "title" });
+    expect(parseBpm(title, "")).toMatchObject({ bpm, source: "title" });
   });
 });
 
@@ -30,7 +30,7 @@ describe("parseBpm: 範囲は中央値を四捨五入", () => {
     ["Hardgroove 140~145bpm", 143], // 142.5 → 143
     ["Peak Time Techno 140 - 132 BPM", 136], // 逆順でもよい
   ])("%s → %i", (title, bpm) => {
-    expect(parseBpm(title, "")).toEqual({ bpm, source: "title" });
+    expect(parseBpm(title, "")).toMatchObject({ bpm, source: "title" });
   });
 
   it("広すぎる範囲（いろいろなテンポの寄せ集め）は使わない", () => {
@@ -64,14 +64,14 @@ describe("parseBpm: 説明文から読む", () => {
       "Tempo: 132 BPM all night.",
       "Follow me on SoundCloud.",
     ].join("\n");
-    expect(parseBpm("Warehouse Techno Session #7", description)).toEqual({
+    expect(parseBpm("Warehouse Techno Session #7", description)).toMatchObject({
       bpm: 132,
       source: "description",
     });
   });
 
   it("タイトルにあれば、説明文の BPM は使わない", () => {
-    expect(parseBpm("Techno 140 BPM", "Previous mix was 128 BPM")).toEqual({
+    expect(parseBpm("Techno 140 BPM", "Previous mix was 128 BPM")).toMatchObject({
       bpm: 140,
       source: "title",
     });
@@ -86,7 +86,8 @@ describe("parseBpm: 説明文から読む", () => {
       "18:03 Artist D - Peak (140 BPM)",
       "25:30 Artist E - Outro (128 BPM)",
     ].join("\n");
-    expect(parseBpm("Techno Journey", description)).toEqual({ bpm: 132, source: "description" });
+    // 複数の記述は、中央値を1つの値（範囲の上下が同じ）として使う
+    expect(parseBpm("Techno Journey", description)).toEqual({ bpm: 132, min: 132, max: 132, source: "description" });
   });
 
   it("説明文が null / undefined / 空でも動く", () => {
@@ -105,16 +106,47 @@ describe("parseBpm: 説明文から読む", () => {
   });
 });
 
+describe("parseBpm: 範囲を範囲のまま返す", () => {
+  it("範囲の記述が1件なら、その範囲と中央の代表値", () => {
+    expect(parseBpm("Hard Techno 150-155bpm", "")).toEqual({ bpm: 153, min: 150, max: 155, source: "title" });
+    expect(parseBpm("Peak Time Techno 140 - 132 BPM", "")).toEqual({ bpm: 136, min: 132, max: 140, source: "title" });
+  });
+
+  it("単独の値なら、範囲の上下が同じ", () => {
+    expect(parseBpm("Techno 140 BPM", "")).toEqual({ bpm: 140, min: 140, max: 140, source: "title" });
+  });
+
+  it("小数の範囲は、端も四捨五入する", () => {
+    expect(parseBpm("Techno 136.5-140.4 BPM", "")).toEqual({ bpm: 138, min: 137, max: 140, source: "title" });
+  });
+});
+
 describe("findBpmMentions", () => {
   it("範囲は1件として数え、範囲の端を二重に数えない", () => {
-    expect(findBpmMentions("130-140 BPM")).toEqual([135]);
+    expect(findBpmMentions("130-140 BPM")).toEqual([{ lo: 130, hi: 140 }]);
   });
 
   it("範囲外の値だけを捨て、ほかは残す", () => {
-    expect(findBpmMentions("Warmup 70 BPM then 128 BPM")).toEqual([128]);
+    expect(findBpmMentions("Warmup 70 BPM then 128 BPM")).toEqual([{ lo: 128, hi: 128 }]);
   });
 
   it("複数の記述をすべて集める", () => {
-    expect(findBpmMentions("House 124 BPM → Techno 132 BPM")).toEqual([124, 132]);
+    expect(findBpmMentions("House 124 BPM → Techno 132 BPM")).toEqual([
+      { lo: 124, hi: 124 },
+      { lo: 132, hi: 132 },
+    ]);
+  });
+});
+
+describe("bpmDistance（指定 BPM と範囲の距離）", () => {
+  it.each([
+    [150, 147, 155, 0], // 範囲の中
+    [147, 147, 155, 0], // 端もちょうど
+    [144, 147, 155, 3], // 下端までの差
+    [158, 147, 155, 3], // 上端までの差
+    [140, 140, 140, 0], // 1つの値
+    [136, 140, 140, 4],
+  ])("target=%i, range=%i〜%i → %i", (target, min, max, distance) => {
+    expect(bpmDistance(target, min, max)).toBe(distance);
   });
 });

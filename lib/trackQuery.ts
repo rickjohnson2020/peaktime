@@ -1,10 +1,12 @@
 // GET /api/tracks の、パラメータの検証と曲の選び方（純粋関数）。CLAUDE.md「BPMから曲を探す仕組み」。
 //
-// - まず指定 BPM の ±4 から選び、足りなければ幅を広げる（±8 → ±12 → ±20）。
-// - 並び順: 幅の狭い段階から順に。各段階の中では Staff picks → BPM が近い順 → 再生回数の多い順。
+// - 曲の BPM は範囲（bpm_min〜bpm_max）。指定 BPM との距離は「範囲の中なら0、外なら近いほうの端までの差」。
+// - まず距離4以内から選び、足りなければ幅を広げる（8 → 12 → 20）。
+// - 並び順: 幅の狭い段階から順に。各段階の中では Staff picks → 距離が近い順 → 再生回数の多い順。
 //   （±15 の Staff pick が、±2 の曲より先に来ないようにする）
 // - 最大20件。exclude の曲（ユーザーが「いらない」とした曲・聴いた曲）は除く。
 
+import { bpmDistance } from "./bpm";
 import { GENRES, type Genre, type TrackRow } from "./database.types";
 
 export const MAX_TRACKS = 20;
@@ -22,7 +24,7 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 /** API が返す曲の項目（画面で使うものだけ） */
 export type PublicTrack = Pick<
   TrackRow,
-  "youtube_id" | "title" | "channel_title" | "duration_sec" | "bpm" | "genre" | "is_staff_pick"
+  "youtube_id" | "title" | "channel_title" | "duration_sec" | "bpm" | "bpm_min" | "bpm_max" | "genre" | "is_staff_pick"
 >;
 
 /** 候補として読む曲の項目 */
@@ -47,9 +49,15 @@ export function parseTracksQuery(params: URLSearchParams): { ok: true; query: Tr
   return { ok: true, query: { bpm, genre: genre as Genre, exclude: new Set(ids) } };
 }
 
+type RangedTrack = CandidateTrack & { bpm_min: number; bpm_max: number };
+
+function distanceOf(track: RangedTrack, target: number): number {
+  return bpmDistance(target, track.bpm_min, track.bpm_max);
+}
+
 /** 曲が入る段階（幅）。どの段階にも入らなければ null */
-function windowOf(trackBpm: number, target: number): number | null {
-  const distance = Math.abs(trackBpm - target);
+function windowOf(track: RangedTrack, target: number): number | null {
+  const distance = distanceOf(track, target);
   return BPM_WINDOWS.find((w) => distance <= w) ?? null;
 }
 
@@ -62,38 +70,45 @@ export function selectTracks(
   query: TracksQuery,
 ): { tracks: PublicTrack[]; widenedTo: number | null } {
   const usable = candidates.filter(
-    (t): t is CandidateTrack & { bpm: number } =>
-      t.bpm !== null && !query.exclude.has(t.youtube_id) && windowOf(t.bpm, query.bpm) !== null,
+    (t): t is RangedTrack =>
+      t.bpm_min !== null &&
+      t.bpm_max !== null &&
+      !query.exclude.has(t.youtube_id) &&
+      windowOf(t as RangedTrack, query.bpm) !== null,
   );
 
   const sorted = [...usable].sort((a, b) => {
-    const wa = windowOf(a.bpm, query.bpm)!;
-    const wb = windowOf(b.bpm, query.bpm)!;
+    const wa = windowOf(a, query.bpm)!;
+    const wb = windowOf(b, query.bpm)!;
     if (wa !== wb) return wa - wb;
     if (a.is_staff_pick !== b.is_staff_pick) return a.is_staff_pick ? -1 : 1;
-    const da = Math.abs(a.bpm - query.bpm);
-    const db = Math.abs(b.bpm - query.bpm);
+    const da = distanceOf(a, query.bpm);
+    const db = distanceOf(b, query.bpm);
     if (da !== db) return da - db;
     return (b.view_count ?? 0) - (a.view_count ?? 0);
   });
 
   const picked = sorted.slice(0, MAX_TRACKS);
-  const widenedTo = picked.length === 0 ? null : windowOf(picked[picked.length - 1].bpm, query.bpm);
+  const widenedTo = picked.length === 0 ? null : windowOf(picked[picked.length - 1], query.bpm);
   return {
-    tracks: picked.map(({ youtube_id, title, channel_title, duration_sec, bpm, genre, is_staff_pick }) => ({
-      youtube_id,
-      title,
-      channel_title,
-      duration_sec,
-      bpm,
-      genre,
-      is_staff_pick,
-    })),
+    tracks: picked.map(
+      ({ youtube_id, title, channel_title, duration_sec, bpm, bpm_min, bpm_max, genre, is_staff_pick }) => ({
+        youtube_id,
+        title,
+        channel_title,
+        duration_sec,
+        bpm,
+        bpm_min,
+        bpm_max,
+        genre,
+        is_staff_pick,
+      }),
+    ),
     widenedTo,
   };
 }
 
-/** 指定した BPM の範囲（両端を含む）の候補を読む関数。route ではデータベース、テストでは偽物 */
+/** BPM の範囲が [minBpm, maxBpm] と重なる候補を読む関数。route ではデータベース、テストでは偽物 */
 export type FetchWindow = (minBpm: number, maxBpm: number) => Promise<CandidateTrack[]>;
 
 /**

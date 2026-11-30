@@ -25,13 +25,14 @@ export async function GET(request: Request): Promise<Response> {
   const fetchWindow: FetchWindow = async (minBpm, maxBpm) => {
     const { data, error } = await client
       .from("tracks")
-      .select("youtube_id, title, channel_title, duration_sec, bpm, genre, is_staff_pick, view_count")
+      .select("youtube_id, title, channel_title, duration_sec, bpm, bpm_min, bpm_max, genre, is_staff_pick, view_count")
       .eq("genre", query.genre)
       // RLS でも絞られるが、意図をはっきりさせるため明示する（CLAUDE.md: 非表示や埋め込み不可の曲を返さない）
       .eq("embeddable", true)
       .eq("is_hidden", false)
-      .gte("bpm", minBpm)
-      .lte("bpm", maxBpm)
+      // 曲の BPM の範囲が、指定した範囲と重なるもの
+      .lte("bpm_min", maxBpm)
+      .gte("bpm_max", minBpm)
       .order("is_staff_pick", { ascending: false })
       .order("view_count", { ascending: false, nullsFirst: false })
       .limit(CANDIDATE_LIMIT);

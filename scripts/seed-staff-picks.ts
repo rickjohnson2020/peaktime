@@ -3,8 +3,8 @@
 //   npm run seed:staff-picks            # 保存する
 //   npm run seed:staff-picks -- --dry   # 何が保存されるかだけ表示する（書き込まない）
 //
-// data/staff-picks.json の形（youtube_id には URL も書ける）:
-//   [{ "youtube_id": "dQw4w9WgXcQ", "bpm": 140, "genre": "techno" }]
+// data/staff-picks.json の形（youtube_id には URL も書ける。bpm は1つの値か [下端, 上端]。tags は任意）:
+//   [{ "youtube_id": "dQw4w9WgXcQ", "bpm": [147, 155], "genre": "hard-techno", "tags": ["hardgroove"] }]
 //
 // - 何度実行しても同じ結果になる（youtube_id が同じ行は上書きする）。
 // - JSON から外した曲は、行は残して is_staff_pick だけ false に戻す。
@@ -40,7 +40,8 @@ async function main() {
 
   for (const row of rows) {
     const status = !byId.has(row.youtube_id) ? "NOT FOUND (deleted or wrong id)" : row.embeddable ? "ok" : "NOT PLAYABLE (not embeddable / not public)";
-    console.log(`${row.bpm} ${row.genre.padEnd(13)} ${row.youtube_id}  ${status}  ${row.title ?? ""}`);
+    const bpm = row.bpm_min === row.bpm_max ? `${row.bpm}` : `${row.bpm_min}-${row.bpm_max}`;
+    console.log(`${bpm.padEnd(7)} ${row.genre.padEnd(13)} ${row.youtube_id}  ${status}  ${row.title ?? ""}`);
   }
   if (dryRun) {
     console.log(`\n--dry: ${rows.length} staff picks would be saved (nothing written)`);

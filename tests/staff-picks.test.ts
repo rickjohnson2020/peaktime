@@ -29,18 +29,34 @@ describe("normalizeVideoId", () => {
 });
 
 describe("parseStaffPicks", () => {
-  it("正しい一覧を返す（URL は ID にする）", () => {
+  it("正しい一覧を返す（URL は ID に、1つの値は上下が同じ範囲にする）", () => {
     expect(
       parseStaffPicks([
         { youtube_id: ID, bpm: 140, genre: "techno" },
-        { youtube_id: "https://youtu.be/ZYXwvu98_-a", bpm: 124, genre: "house" },
+        { youtube_id: "https://youtu.be/ZYXwvu98_-a", bpm: [147, 155], genre: "hard-techno", tags: ["hardgroove"] },
       ]),
     ).toEqual({
       picks: [
-        { youtube_id: ID, bpm: 140, genre: "techno" },
-        { youtube_id: "ZYXwvu98_-a", bpm: 124, genre: "house" },
+        { youtube_id: ID, bpmMin: 140, bpmMax: 140, genre: "techno", tags: [] },
+        { youtube_id: "ZYXwvu98_-a", bpmMin: 147, bpmMax: 155, genre: "hard-techno", tags: ["hardgroove"] },
       ],
     });
+  });
+
+  it("範囲は逆順でもよく、重複したタグは1つにまとめる", () => {
+    const result = parseStaffPicks([{ youtube_id: ID, bpm: [155, 147], genre: "techno", tags: ["acid", "acid"] }]);
+    expect(result).toEqual({ picks: [{ youtube_id: ID, bpmMin: 147, bpmMax: 155, genre: "techno", tags: ["acid"] }] });
+  });
+
+  it.each([
+    ["幅が20を超える範囲", { bpm: [125, 146] }],
+    ["要素が3つの配列", { bpm: [140, 145, 150] }],
+    ["範囲の端が範囲外", { bpm: [75, 90] }],
+    ["語彙にないタグ", { tags: ["bouncy"] }],
+    ["タグが配列でない", { tags: "acid" }],
+  ])("拒否: %s", (_label, override) => {
+    const result = parseStaffPicks([{ youtube_id: ID, bpm: 140, genre: "techno", ...override }]);
+    expect("errors" in result).toBe(true);
   });
 
   it("空の一覧も受け付ける", () => {
@@ -59,7 +75,7 @@ describe("parseStaffPicks", () => {
     expect(result).toEqual({
       errors: [
         "#2: youtube_id must be a video id or YouTube URL",
-        "#3: bpm must be an integer from 80 to 200",
+        "#3: bpm must be an integer from 80 to 200, or [min, max] at most 20 apart",
         "#4: genre must be one of techno, hard-techno, house, tech-house, trance, drum-and-bass",
         `#5: duplicate youtube_id ${ID}`,
         "#6: must be an object",
@@ -86,12 +102,17 @@ describe("staffPickRow", () => {
     liveBroadcastContent: "none",
   };
 
-  it("BPM とジャンルは手で決めた値、タイトルなどは YouTube の値を使う", () => {
-    expect(staffPickRow({ youtube_id: ID, bpm: 138, genre: "techno" }, video, checkedAt)).toEqual({
+  const pick = { youtube_id: ID, bpmMin: 147, bpmMax: 155, genre: "hard-techno", tags: ["hardgroove"] } as const;
+
+  it("BPM の範囲・ジャンル・タグは手で決めた値、代表値は範囲の中央、タイトルなどは YouTube の値を使う", () => {
+    expect(staffPickRow({ ...pick, tags: [...pick.tags] }, video, checkedAt)).toEqual({
       youtube_id: ID,
-      bpm: 138,
+      bpm: 151,
+      bpm_min: 147,
+      bpm_max: 155,
       bpm_source: "manual",
-      genre: "techno",
+      genre: "hard-techno",
+      tags: ["hardgroove"],
       is_staff_pick: true,
       embeddable: true,
       title: "My favourite techno set",
@@ -103,7 +124,7 @@ describe("staffPickRow", () => {
   });
 
   it("見つからない動画は embeddable=false で保存する（表示はされない）", () => {
-    expect(staffPickRow({ youtube_id: ID, bpm: 138, genre: "techno" }, undefined, checkedAt)).toMatchObject({
+    expect(staffPickRow({ ...pick, tags: [] }, undefined, checkedAt)).toMatchObject({
       embeddable: false,
       title: null,
       is_staff_pick: true,
@@ -111,7 +132,7 @@ describe("staffPickRow", () => {
   });
 
   it("非表示の設定（is_hidden）は含めない（既存の行を上書きしない）", () => {
-    expect(staffPickRow({ youtube_id: ID, bpm: 138, genre: "techno" }, video, checkedAt)).not.toHaveProperty(
+    expect(staffPickRow({ ...pick, tags: [] }, video, checkedAt)).not.toHaveProperty(
       "is_hidden",
     );
   });

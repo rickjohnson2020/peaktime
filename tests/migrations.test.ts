@@ -65,13 +65,13 @@ describe("supabase/migrations", () => {
     for (const f of files) expect(f).toMatch(/^\d{14}_[a-z0-9_]+\.sql$/);
   });
 
-  it("(genre, bpm) の部分インデックスがある", async () => {
-    const { rows } = await db.query<{ indexdef: string }>(
-      `select indexdef from pg_indexes
-        where tablename = 'tracks' and indexname = 'tracks_genre_bpm_idx'`,
+  it("(genre, bpm_min, bpm_max) の部分インデックスがあり、古い (genre, bpm) のインデックスはない", async () => {
+    const { rows } = await db.query<{ indexname: string; indexdef: string }>(
+      `select indexname, indexdef from pg_indexes
+        where tablename = 'tracks' and indexname like 'tracks_genre_bpm%'`,
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].indexdef).toMatch(/\(genre, bpm\)/);
+    expect(rows.map((r) => r.indexname)).toEqual(["tracks_genre_bpm_range_idx"]);
+    expect(rows[0].indexdef).toMatch(/\(genre, bpm_min, bpm_max\)/);
     expect(rows[0].indexdef).toMatch(/WHERE \(embeddable AND \(NOT is_hidden\)\)/);
   });
 
@@ -91,6 +91,26 @@ describe("supabase/migrations", () => {
     expect(rows[0].created_at).toBeInstanceOf(Date);
   });
 
+  it("BPM の範囲とタグを保存できる（タグの初期値は空の配列）", async () => {
+    await insertTrack({
+      youtube_id: "range-01",
+      genre: "hard-techno",
+      bpm: 151,
+      bpm_min: 147,
+      bpm_max: 155,
+      bpm_source: "manual",
+      tags: ["hardgroove"],
+    });
+    await insertTrack({ youtube_id: "range-02", genre: "techno" });
+    const { rows } = await db.query<{ youtube_id: string; bpm_min: number | null; tags: string[] }>(
+      `select youtube_id, bpm_min, tags from public.tracks where youtube_id in ('range-01', 'range-02') order by youtube_id`,
+    );
+    expect(rows).toEqual([
+      { youtube_id: "range-01", bpm_min: 147, tags: ["hardgroove"] },
+      { youtube_id: "range-02", bpm_min: null, tags: [] },
+    ]);
+  });
+
   it("youtube_id の重複を拒否する", async () => {
     await insertTrack({ youtube_id: "dup-01", genre: "house" });
     await expect(insertTrack({ youtube_id: "dup-01", genre: "house" })).rejects.toThrow(
@@ -100,10 +120,14 @@ describe("supabase/migrations", () => {
 
   it.each([
     ["未知のジャンル", { genre: "dubstep" }],
-    ["BPM が範囲外", { genre: "techno", bpm: 2024, bpm_source: "title" }],
-    ["BPM があるのに出どころがない", { genre: "techno", bpm: 140 }],
+    ["BPM が範囲外", { genre: "techno", bpm: 2024, bpm_min: 2024, bpm_max: 2024, bpm_source: "title" }],
+    ["BPM があるのに出どころがない", { genre: "techno", bpm: 140, bpm_min: 140, bpm_max: 140 }],
+    ["BPM があるのに範囲がない", { genre: "techno", bpm: 140, bpm_source: "title" }],
+    ["範囲があるのに BPM がない", { genre: "techno", bpm_min: 140, bpm_max: 150 }],
+    ["下端が上端より大きい", { genre: "techno", bpm: 145, bpm_min: 150, bpm_max: 140, bpm_source: "manual" }],
+    ["代表値が範囲の外", { genre: "techno", bpm: 160, bpm_min: 147, bpm_max: 155, bpm_source: "manual" }],
     ["出どころがあるのに BPM がない", { genre: "techno", bpm_source: "manual" }],
-    ["未知の出どころ", { genre: "techno", bpm: 140, bpm_source: "guess" }],
+    ["未知の出どころ", { genre: "techno", bpm: 140, bpm_min: 140, bpm_max: 140, bpm_source: "guess" }],
     ["長さが0", { genre: "techno", duration_sec: 0 }],
   ])("不正な値を拒否する: %s", async (label, values) => {
     await expect(insertTrack({ youtube_id: `invalid-${label}`, ...values })).rejects.toThrow(
@@ -112,7 +136,14 @@ describe("supabase/migrations", () => {
   });
 
   it("anon には再生できる曲だけが見え、書き込みはできない", async () => {
-    await insertTrack({ youtube_id: "rls-visible", genre: "trance", bpm: 138, bpm_source: "title" });
+    await insertTrack({
+      youtube_id: "rls-visible",
+      genre: "trance",
+      bpm: 138,
+      bpm_min: 138,
+      bpm_max: 138,
+      bpm_source: "title",
+    });
     await insertTrack({ youtube_id: "rls-hidden", genre: "trance", is_hidden: true });
     await insertTrack({ youtube_id: "rls-blocked", genre: "trance", embeddable: false });
 
@@ -154,4 +185,29 @@ describe("supabase/migrations", () => {
     });
     expect(count).toBe(4);
   });
+});
+
+describe("20261201000000_add_bpm_range_and_tags（既存の行の移行）", () => {
+  it("既存の行の範囲を代表値で埋め、BPM のない行は範囲も null のまま", async () => {
+    const fresh = new PGlite();
+    await fresh.exec(SUPABASE_LIKE_SETUP);
+    const [first, ...rest] = migrationFiles();
+    await fresh.exec(readFileSync(path.join(MIGRATIONS_DIR, first), "utf8"));
+
+    // 範囲の列ができる前の形で入れておく
+    await fresh.exec(`
+      insert into public.tracks (youtube_id, genre, bpm, bpm_source) values ('old-1', 'techno', 140, 'title');
+      insert into public.tracks (youtube_id, genre) values ('old-2', 'house');
+    `);
+    for (const file of rest) await fresh.exec(readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
+
+    const { rows } = await fresh.query(
+      `select youtube_id, bpm, bpm_min, bpm_max, tags from public.tracks order by youtube_id`,
+    );
+    expect(rows).toEqual([
+      { youtube_id: "old-1", bpm: 140, bpm_min: 140, bpm_max: 140, tags: [] },
+      { youtube_id: "old-2", bpm: null, bpm_min: null, bpm_max: null, tags: [] },
+    ]);
+    await fresh.close();
+  }, 60_000);
 });

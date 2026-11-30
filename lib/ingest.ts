@@ -4,7 +4,7 @@
 // 流れ: 組み合わせごとに検索 → まだ保存していない ID だけ videos.list（50件ずつ）
 //       → 条件で絞り込み → まとめて保存（既存の行は上書きしない）
 
-import { parseBpm } from "./bpm";
+import { bpmDistance, parseBpm } from "./bpm";
 import type { TrackInsert } from "./database.types";
 import { resolveGenre } from "./genre";
 import { searchQuery, type Combo } from "./rotation";
@@ -15,7 +15,7 @@ export const INGEST_RULES = {
   minDurationSec: 40 * 60,
   /** 2026-11 に 5,000 から下げた（CLAUDE.md「取り込みジョブ」に理由） */
   minViews: 1_000,
-  /** 読み取った BPM と、検索した BPM 帯との差の上限 */
+  /** 検索した BPM 帯と、読み取った BPM の範囲との距離の上限（範囲の中なら0） */
   maxBandDistance: 4,
 } as const;
 
@@ -50,7 +50,7 @@ export function evaluateVideo(video: VideoInfo, combo: Combo, checkedAt: string)
 
   const parsed = parseBpm(video.title, video.description);
   if (!parsed) return { ok: false, reason: "no_bpm" };
-  if (Math.abs(parsed.bpm - combo.band) > INGEST_RULES.maxBandDistance) {
+  if (bpmDistance(combo.band, parsed.min, parsed.max) > INGEST_RULES.maxBandDistance) {
     return { ok: false, reason: "bpm_out_of_band" };
   }
 
@@ -67,6 +67,8 @@ export function evaluateVideo(video: VideoInfo, combo: Combo, checkedAt: string)
       duration_sec: durationSec,
       view_count: video.viewCount,
       bpm: parsed.bpm,
+      bpm_min: parsed.min,
+      bpm_max: parsed.max,
       bpm_source: parsed.source,
       genre: genre.genre,
       embeddable: true,
@@ -121,7 +123,7 @@ function emptyDropped(): Record<DropReason, number> {
   };
 }
 
-/** 同じ動画が複数の組み合わせで見つかったとき、読み取った BPM に一番近い帯の組み合わせを選ぶ */
+/** 同じ動画が複数の組み合わせで見つかったとき、読み取った BPM（範囲の中央）に一番近い帯の組み合わせを選ぶ */
 function bestCombo(video: VideoInfo, combos: Combo[]): Combo {
   const bpm = parseBpm(video.title, video.description)?.bpm;
   if (bpm === undefined) return combos[0];

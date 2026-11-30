@@ -67,6 +67,8 @@ describe("evaluateVideo（CLAUDE.md の絞り込み条件）", () => {
         duration_sec: 3900,
         view_count: 12_000,
         bpm: 140,
+        bpm_min: 140,
+        bpm_max: 140,
         bpm_source: "title",
         genre: "techno",
         embeddable: true,
@@ -94,6 +96,12 @@ describe("evaluateVideo（CLAUDE.md の絞り込み条件）", () => {
   it("境界: ちょうど40分・1,000回・±4 は残す", () => {
     const v = video({ duration: "PT40M", viewCount: 1_000, title: "Techno 136 BPM" });
     expect(evaluateVideo(v, techno140, CHECKED_AT).ok).toBe(true);
+  });
+
+  it("範囲の BPM は範囲のまま保存し、BPM 帯との距離は範囲で測る（中央が ±4 を超えても残す）", () => {
+    // 130〜140 の中央は 135（帯 140 との差は5）だが、範囲の端 140 は帯の中なので距離0
+    const result = evaluateVideo(video({ title: "Techno Mix 130-140 BPM" }), techno140, CHECKED_AT);
+    expect(result.ok && result.track).toMatchObject({ bpm: 135, bpm_min: 130, bpm_max: 140 });
   });
 
   it("説明文から読んだ BPM も使い、出どころを記録する", () => {

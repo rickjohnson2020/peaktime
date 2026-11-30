@@ -22,9 +22,15 @@ export type TrackRow = {
   channel_title: string | null;
   duration_sec: number | null;
   view_count: number | null;
+  /** 表示用の代表値（範囲の中央） */
   bpm: number | null;
+  /** BPM の範囲。1つの値なら bpm と同じ */
+  bpm_min: number | null;
+  bpm_max: number | null;
   bpm_source: BpmSource | null;
   genre: Genre;
+  /** 細かいジャンル（語彙は lib/tags.ts） */
+  tags: string[];
   embeddable: boolean;
   is_staff_pick: boolean;
   is_hidden: boolean;

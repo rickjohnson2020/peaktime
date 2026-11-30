@@ -99,8 +99,10 @@ Vercel Cron ──► /api/cron/ingest  ──► YouTube Data API（search.list
    DJミックスは「140 BPM Techno Mix」「Hard Techno 150bpm」のように、タイトルや説明文にBPMが書かれていることが多い。毎日のジョブで「{BPM} bpm {ジャンル} mix」と検索し、BPMが読み取れたものだけを保存する。
 2. **Staff picks（手動・品質担保）**
    実際に作業中に聴いていて良かったミックスを、BPMとジャンルを付けて手で登録する。最優先で表示する。
-3. **BPMの許容幅**
-   ミックスは1本の中でBPMが多少揺れるので、BPMは「そのミックスの代表値」として扱う。ユーザーが140を選んだら、まず136〜144から出し、足りなければ幅を広げる。
+3. **BPMは範囲で持ち、選ぶときは1つの数字**
+   ミックス（特にライブのDJセット）は1本の中でBPMが動くので、曲のBPMは範囲（`bpm_min`〜`bpm_max`）で持つ。1つの値しか分からないものは、範囲の上下を同じ値にする。`bpm` は表示用の代表値（範囲の中央）。
+   ユーザーが指定するのは1つの数字（例: 140）。範囲では指定させない（BPMはメインの操作でワンタップに合い、Build-upも1つの目標BPMを順に変える仕組みのため）。
+   指定BPMと曲の距離は「範囲の中なら0、外なら近いほうの端までの差」。ユーザーが140を選んだら、まず距離4以内から出し、足りなければ幅を広げる（±8 → ±12 → ±20）。
 
 ### 使わない方法: 音声解析（「YouTube BPM Finder」系のツール）
 
@@ -128,8 +130,11 @@ YouTube動画のBPMを解析するツールは多数ある（Webサービスや�
 | title | text | |
 | channel_title | text | |
 | duration_sec | int | |
-| bpm | int | 不明なら null |
+| bpm | int | 代表値（範囲の中央）。不明なら null |
+| bpm_min | int | BPMの範囲の下端。1つの値なら bpm と同じ。不明なら null |
+| bpm_max | int | BPMの範囲の上端。不明なら null |
 | bpm_source | text | `title` / `description` / `manual` |
+| tags | text[] | 細かいジャンル（後述の語彙から）。記録だけで、今は選ぶのに使わない |
 | genre | text | 下記のジャンルのいずれか |
 | view_count | bigint | |
 | embeddable | bool | |
@@ -138,11 +143,24 @@ YouTube動画のBPMを解析するツールは多数ある（Webサービスや�
 | last_checked_at | timestamptz | |
 | created_at | timestamptz | |
 
-`(genre, bpm)` にインデックス（条件: `embeddable and not is_hidden`）。
+`(genre, bpm_min, bpm_max)` にインデックス（条件: `embeddable and not is_hidden`）。
 
 ### ジャンルとBPM帯
 
 ジャンル: `techno`, `hard-techno`, `house`, `tech-house`, `trance`, `drum-and-bass`
+
+選ぶために使うジャンルは、この6つに固定する（ジャンルを増やすと、取り込みの検索のクォータと、ユーザーが選ぶ手間が増えるため）。細かいジャンルは `tags` に記録し、次の表で6つに振り分ける。迷ったら、雰囲気よりテンポとキックの重さで決める（techno と hard-techno の境はだいたい 145 BPM 前後）。
+
+| ジャンル | 含めるもの（タグ） |
+|---|---|
+| `techno` | `peak-time`, `driving`, `hypnotic`, `dub`, `acid`, `minimal`, `melodic`, `detroit`, `raw`, `hardgroove`（145 未満） |
+| `hard-techno` | `schranz`, `industrial`（速くて重いもの）, `hardgroove`（145 以上） |
+| `house` | `deep`, `afro`, `progressive`, `disco` |
+| `tech-house` | `minimal`（minimal house） |
+| `trance` | `progressive`, `psytrance` |
+| `drum-and-bass` | `liquid`, `jungle` |
+
+タグの語彙は `lib/tags.ts` に定義し、それ以外の語は受け付けない（表記ゆれを防ぐ）。6つのどれにも入らないもの（electro, breaks, UK garage, ambient など）は、今は登録しない。特定のタグが多く、ほかと雰囲気が大きく違うと分かったら、そのタグをジャンルに昇格するかをデータを見て決める。
 
 検索に使うBPM帯: 120, 124, 128, 132, 136, 140, 145, 150, 160, 174
 
@@ -163,10 +181,10 @@ YouTube動画のBPMを解析するツールは多数ある（Webサービスや�
 
 ### BPMの抽出
 
-`parseBpm(title, description): { bpm: number, source } | null`
+`parseBpm(title, description): { bpm, min, max, source } | null`
 
 - まずタイトル、なければ説明文から `/(\d{2,3})\s?-?\s?bpm/i` で探す。
-- 「130-140 BPM」のような範囲は中央値を四捨五入して使う。
+- 「130-140 BPM」のような範囲は、範囲（130〜140）として返し、代表値 `bpm` は中央値を四捨五入する。幅が30を超える範囲は使わない。BPMが複数書かれているとき（トラックリストなど）は、中央値を1つの値として返す。
 - 80〜200の範囲外は捨てる。
 - ジャンルからBPMを推測しない。BPMが読み取れない動画は、Staff picksでない限り捨てる。
 
@@ -183,7 +201,11 @@ YouTube動画のBPMを解析するツールは多数ある（Webサービスや�
 
 ### 手動キュレーション
 
-シードスクリプト（`scripts/seed-staff-picks.ts`）が `data/staff-picks.json`（`youtube_id`, `bpm`, `genre`）を読み、`bpm_source='manual'`, `is_staff_pick=true` としてupsertする。Staff picksは先頭に並べる。
+シードスクリプト（`scripts/seed-staff-picks.ts`、`npm run seed:staff-picks`）が `data/staff-picks.json` を読み、`bpm_source='manual'`, `is_staff_pick=true` としてupsertする。Staff picksは、同じ距離の段階の中で先頭に並べる。
+
+- 各行: `youtube_id`（IDかURL）、`bpm`（`140` か `[147, 155]`）、`genre`、`tags`（任意）。
+- BPMの範囲は、セット全体を通して測った値でよい（再生はミックスの0〜40%のどこかから始まるが、範囲で持っていればどこから始まっても範囲内に収まる）。範囲の幅は20まで。それより広いものは Staff picks にしない。
+- 取り込みの条件（再生回数など）を満たさなくても保存する。
 
 ## 再生
 
