@@ -6,11 +6,13 @@ export default defineConfig({
   resolve: {
     // tsconfig.json の "@/*" エイリアスをテストでも使えるようにする
     tsconfigPaths: true,
+    alias: {
+      // "server-only" は Next.js の外で import すると例外を投げるので、テストでは空のモジュールに差し替える
+      "server-only": new URL("./tests/helpers/server-only-stub.ts", import.meta.url).pathname,
+    },
   },
   test: {
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     environment: "node",
-    // Phase 0 の時点ではテスト対象のロジックがまだないため、0件でも成功扱いにする
-    passWithNoTests: true,
   },
 });
