@@ -13,7 +13,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "seed:staff-picks": "tsx --conditions=react-server --env-file=.env.local scripts/seed-staff-picks.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -32,6 +33,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }
