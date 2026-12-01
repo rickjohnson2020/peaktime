@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { copy } from "@/lib/copy";
 
 // PWA のマニフェスト（TASKS.md 5.1）。ホーム画面に追加すると、ブラウザの枠なしのアプリとして開く。
-// アイコンは public/icons/*.svg から `npm run icons` で作る。
+// アイコンは public/icons/*.svg から `npm run images` で作る。
 // オフラインでは YouTube を再生できないので、Service Worker は置かない（ホーム画面への追加には不要）。
 
 export default function manifest(): MetadataRoute.Manifest {

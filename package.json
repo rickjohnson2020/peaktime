@@ -15,7 +15,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "seed:staff-picks": "tsx --conditions=react-server --env-file=.env.local scripts/seed-staff-picks.ts",
-    "icons": "node scripts/generate-icons.mjs"
+    "images": "node scripts/generate-images.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

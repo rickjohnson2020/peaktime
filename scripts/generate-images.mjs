@@ -1,6 +1,7 @@
-// public/icons/*.svg から、PWA とブラウザ用の PNG・ICO を作る（`npm run icons`）。
-// SVG を Playwright の Chromium で描画して撮るので、追加の画像ライブラリは要らない。
-// アイコンの SVG を変えたら、これを実行して生成物もコミットする。
+// 画像を作る（`npm run images`）。Playwright の Chromium で描画して撮るので、追加の画像ライブラリは要らない。
+// - public/icons/*.svg → PWA とブラウザ用のアイコン（PNG・ICO）
+// - public/og/og.html → OG 画像（SNS で共有したときに出る画像、app/opengraph-image.png）。フォントの Jost は Google Fonts から読む
+// 元の SVG・HTML を変えたら、これを実行して生成物もコミットする。
 
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,6 +31,13 @@ for (const { svg, out, size } of OUTPUTS) {
   await page.screenshot({ path: out, omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
   console.log(`wrote ${out}`);
 }
+// OG 画像（1200×630）。Web フォントの読み込みを待ってから撮る
+await page.setViewportSize({ width: 1200, height: 630 });
+await page.goto(new URL("../public/og/og.html", import.meta.url).href);
+await page.evaluate(() => document.fonts.ready);
+await page.screenshot({ path: "app/opengraph-image.png" });
+console.log("wrote app/opengraph-image.png");
+
 await browser.close();
 
 // favicon.ico: PNG をそのまま1枚入れた ICO（今のブラウザはすべて読める）

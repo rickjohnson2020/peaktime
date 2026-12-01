@@ -30,7 +30,7 @@ DJセットの流れになぞらえた言葉で統一する。
 
 - 「Pomodoro」はFrancesco Cirilloの登録商標。アプリ名・ロゴ・ドメインには使わない。
 - 説明文で「Pomodoro-style」と書くのは可。Aboutページに "Pomodoro® and The Pomodoro Technique® are registered trademarks of Francesco Cirillo. Peaktime is not affiliated with Francesco Cirillo." と記載する。
-- 公開前に、ドメイン（peaktime.app など）、App Store／Google Playでの同名アプリ、商標の重複を確認する（TASKS.md 5.6）。
+- 公開前に、ドメイン、App Store／Google Playでの同名アプリ、商標の重複を確認する（TASKS.md 5.6）。2026-12 に確認し、同名のアプリ・商標は見つからなかった。ドメインは **getpeaktime.app**（peaktime.app などの短いものは取れず、`.tech` / `.dev` は名前と印象が合わないため。`get〜` はアプリの公式サイトでよく使われる形）。画面上の名前は「Peaktime」のまま。
 
 ## プロダクトの原則
 
@@ -63,7 +63,7 @@ DJセットの流れになぞらえた言葉で統一する。
 
 ## 技術スタック
 
-- Next.js（App Router）＋ TypeScript（strict）、Vercelにデプロイ。関数のリージョンは `hnd1`（東京。Supabase と同じ地域にして、問い合わせの往復を短くする。`vercel.json` の `regions`）
+- Next.js（App Router）＋ TypeScript（strict）、Vercelにデプロイ。公開 URL は `https://getpeaktime.app`（`lib/site.ts`。OG 画像・サイトマップの絶対 URL に使う）。関数のリージョンは `hnd1`（東京。Supabase と同じ地域にして、問い合わせの往復を短くする。`vercel.json` の `regions`）
 - Tailwind CSS
 - Supabase（Postgres）に曲ライブラリを保存。MVPでは認証なし。
 - 再生は YouTube IFrame Player API

@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- OG 画像（SNS で共有したときに出る画像、1200×630）の元。`npm run images` が Chromium で開いて撮る -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400;500&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; background: #0a0e1a; overflow: hidden; }
+  body { position: relative; font-family: "Jost", sans-serif; color: #e8ecf5; }
+  .glow { position: absolute; inset: -20%;
+    background:
+      radial-gradient(circle at 26% 40%, rgba(79, 209, 197, 0.22), transparent 42%),
+      radial-gradient(circle at 78% 70%, rgba(90, 110, 255, 0.16), transparent 48%); }
+  .wrap { position: absolute; inset: 0; display: flex; align-items: center; gap: 64px; padding: 0 88px; }
+  .ring { width: 260px; height: 260px; flex: none; }
+  .name { font-size: 112px; font-weight: 300; letter-spacing: 0.01em; line-height: 1; }
+  .tagline { margin-top: 22px; font-size: 40px; font-weight: 400; color: #4fd1c5; }
+  .desc { margin-top: 26px; font-size: 26px; font-weight: 300; color: #8a93ab; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="wrap">
+    <svg class="ring" viewBox="96 96 320 320" aria-hidden="true">
+      <circle cx="256" cy="256" r="150" fill="none" stroke="#1c2840" stroke-width="20"/>
+      <circle cx="256" cy="256" r="150" fill="none" stroke="#4fd1c5" stroke-width="20" stroke-linecap="round"
+        stroke-dasharray="707 236" transform="rotate(-90 256 256)"/>
+      <polyline points="178,292 218,250 246,274 294,198 336,292" fill="none" stroke="#4fd1c5" stroke-width="16"
+        stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <div class="name">Peaktime</div>
+      <div class="tagline">Warm up. Peak. Cool down. Repeat.</div>
+      <div class="desc">A Pomodoro-style focus timer with DJ mixes at your BPM.</div>
+    </div>
+  </div>
+</body>
+</html>
