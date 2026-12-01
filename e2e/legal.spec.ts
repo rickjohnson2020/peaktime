@@ -78,3 +78,13 @@ test("Settings パネルに、YouTube の利用規約と各ページへのリン
   await footer.getByRole("link", { name: "About" }).click();
   await expect(page).toHaveURL(/\/about$/);
 });
+
+test("問い合わせ先のメールアドレスが、About・Privacy・Terms に mailto のリンクで出る", async ({ page }) => {
+  for (const path of ["/about", "/privacy", "/terms"]) {
+    await page.goto(path);
+    const mail = page.getByRole("link", { name: "getpeaktime@gmail.com" });
+    await expect(mail).toHaveAttribute("href", "mailto:getpeaktime@gmail.com");
+    await expect(mail).not.toHaveAttribute("target", "_blank"); // 空のタブが残らないように
+    await expect(page.getByText("will be added here before Peaktime launches")).toHaveCount(0);
+  }
+});

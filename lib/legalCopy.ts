@@ -5,8 +5,8 @@
 //   集める・保存する情報とその扱い、Cookie などについての説明、問い合わせ先（Privacy）
 // 法的な文書としての確認は、公開前に運営者が行う。
 
-/** 問い合わせ先。決まるまでは null（ページには「公開前に載せる」と出す）。TASKS.md 5.6 で設定する */
-export const CONTACT_EMAIL: string | null = null;
+/** 問い合わせ先（Peaktime 専用の Gmail。運営者の個人のアドレスは載せない）。null にすると「公開前に載せる」と出す */
+export const CONTACT_EMAIL: string | null = "getpeaktime@gmail.com";
 
 export const LAST_UPDATED = "December 1, 2026";
 

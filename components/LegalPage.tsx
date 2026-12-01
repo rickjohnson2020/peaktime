@@ -19,7 +19,12 @@ function Paragraph({ parts }: { parts: Inline[] }) {
         typeof part === "string" ? (
           part
         ) : (
-          <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
+          // 外部のページは新しいタブで開く。mailto: は新しいタブにすると空のタブが残るブラウザがあるので、そのまま開く
+          <a
+            key={i}
+            href={part.href}
+            {...(part.href.startsWith("http") && { target: "_blank", rel: "noopener noreferrer" })}
+          >
             {part.text}
           </a>
         ),
