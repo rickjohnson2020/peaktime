@@ -275,7 +275,7 @@ export function TimerScreen() {
           {/* スクリーンリーダー向け: 残り時間は1分に1回だけ、控えめに伝える */}
           <p className="sr-only" aria-live="polite" aria-atomic="true">
             {state.status === "running"
-              ? `${phaseLabel}. ${copy.remainingAnnouncement(remainingMinutes(left))}`
+              ? `${copy.spokenPhase(phaseLabel, target.stage)}. ${copy.remainingAnnouncement(remainingMinutes(left))}`
               : ""}
           </p>
         </section>

@@ -23,8 +23,10 @@ async function open(page: Page, settings: object) {
 
 test("25分・124 → 140・3ステップ: 0分・8分20秒・16分40秒で 124 / 132 / 140 の曲に切り替わり、バッジとステージ名も変わる", async ({ page }) => {
   await open(page, { rampEnabled: true, startBpm: 124, endBpm: 140, steps: 3 });
-  const main = page.getByRole("main");
-  await expect(main.getByText("Focus · Warm-up")).toBeVisible();
+  // 作業中は Focus の代わりにステージ名だけを出す（読み上げには Focus を残す）
+  await expect(page.locator(".timer-button").getByText("Focus", { exact: true })).toHaveCount(0);
+  const ring = page.locator(".timer-button");
+  await expect(ring.getByText("Warm-up", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "124 BPM · Techno" })).toBeVisible();
 
   await page.getByRole("button", { name: "Start" }).click();
@@ -32,16 +34,18 @@ test("25分・124 → 140・3ステップ: 0分・8分20秒・16分40秒で 124 
 
   // 8分19秒ではまだ Warm-up
   await page.clock.fastForward("08:19");
-  await expect(main.getByText("Focus · Warm-up")).toBeVisible();
+  await expect(ring.getByText("Warm-up", { exact: true })).toBeVisible();
 
   await page.clock.fastForward("00:02"); // 8分21秒
-  await expect(main.getByText("Focus · Build-up")).toBeVisible();
+  await expect(ring.getByText("Build-up", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "132 BPM · Techno" })).toBeVisible();
   await page.clock.runFor(SWITCH);
   await expect.poll(() => loads(page)).toEqual([byBpm[124].youtube_id, byBpm[132].youtube_id]);
 
+  await expect(page.locator("[aria-live=polite][aria-atomic=true]")).toHaveText(/^Focus, Build-up\. /);
+
   await page.clock.fastForward("08:20"); // 16分41秒より後
-  await expect(main.getByText("Focus · Peak")).toBeVisible();
+  await expect(ring.getByText("Peak", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "140 BPM · Techno" })).toBeVisible();
   await page.clock.runFor(SWITCH);
   await expect
@@ -67,7 +71,7 @@ test("Build-up をオンにすると、開始・終了の BPM とステップ数
 
   // バッジとステージ名も、最初のステージに合わせる
   await expect(page.getByRole("button", { name: "124 BPM · Techno" })).toBeVisible();
-  await expect(page.getByRole("main").getByText("Focus · Warm-up")).toBeVisible();
+  await expect(page.locator(".timer-button").getByText("Warm-up", { exact: true })).toBeVisible();
 
   // スライダーもジャンルの範囲の中だけ（techno は 120〜150）
   await expect(panel.getByRole("slider", { name: "End BPM" })).toHaveAttribute("max", "150");
@@ -84,7 +88,7 @@ test("クイックスタートの Build-up: 124 の曲から始まり、Build-up
 
   await page.getByRole("group", { name: "Quick start" }).getByRole("button", { name: /^Build-up/ }).click();
   expect(await loads(page)).toEqual([byBpm[124].youtube_id]);
-  await expect(page.getByRole("main").getByText("Focus · Warm-up")).toBeVisible();
+  await expect(page.locator(".timer-button").getByText("Warm-up", { exact: true })).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("peaktime.settings.v1") ?? "{}"));
   expect(saved).toMatchObject({ rampEnabled: true, startBpm: 124, endBpm: 140, steps: 3, genre: "techno" });
 });
@@ -102,7 +106,7 @@ test("休憩中（音量を下げる）は最後のステージの曲のまま�
   expect((await loads(page)).at(-1)).toBe(byBpm[140].youtube_id);
 
   await page.clock.fastForward("05:00"); // 次の作業
-  await expect(page.getByRole("main").getByText("Focus · Warm-up")).toBeVisible();
+  await expect(page.locator(".timer-button").getByText("Warm-up", { exact: true })).toBeVisible();
   await page.clock.runFor(SWITCH);
   await expect.poll(async () => (await loads(page)).at(-1)).toBe(byBpm[124].youtube_id);
 });

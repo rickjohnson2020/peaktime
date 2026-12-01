@@ -39,8 +39,14 @@ export const copy = {
     long: "Long cooldown",
   } satisfies Record<Phase, string>,
 
-  /** Build-up の作業中に、フェーズ名に添える今のステージ（例: "Focus · Warm-up"） */
-  phaseWithStage: (phase: string, index: number, count: number) => `${phase} · ${rampStageName(index, count)}`,
+  /**
+   * Build-up の作業中は、フェーズ名（Focus）の代わりに今のステージ名を出す（例: "Peak"）。
+   * ステージ名が出るのは作業中だけで、色も作業中のものなので、"Focus" を重ねない
+   */
+  rampStage: rampStageName,
+  /** 読み上げ用のフェーズ名。読み上げでは作業中か休憩中かがいちばん大事なので、Focus を残す（例: "Focus, Peak"） */
+  spokenPhase: (phase: string, stage: { index: number; count: number } | null) =>
+    stage ? `${phase}, ${rampStageName(stage.index, stage.count)}` : phase,
 
   /** 作業セッションの進み具合（例: "Set 2 of 4"） */
   setProgress: (round: number, rounds: number) => `Set ${round} of ${rounds}`,
