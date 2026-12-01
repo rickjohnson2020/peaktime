@@ -11,6 +11,8 @@ const jost = Jost({ subsets: ["latin"], variable: "--font-jost", display: "swap"
 export const metadata: Metadata = {
   title: copy.appName,
   description: copy.description,
+  // iPhone でホーム画面に追加したとき、Safari の枠なしで開き、名前を「Peaktime」にする
+  appleWebApp: { capable: true, title: copy.appName },
 };
 
 export const viewport: Viewport = {
