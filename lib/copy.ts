@@ -2,6 +2,7 @@
 // 用語は CLAUDE.md の「画面上の用語」（Set / Cooldown / Warm-up / Peak / Build-up）に合わせる。
 
 import type { Genre } from "./database.types";
+import { about, LAST_UPDATED, LINKS, privacy, terms } from "./legalCopy";
 import type { QuickStartPreset } from "./quickStart";
 import type { BreakMode } from "./settings";
 import type { Phase } from "./timer";
@@ -175,5 +176,26 @@ export const copy = {
     notificationsDenied: "Notifications are blocked. Allow them in your browser's site settings.",
     notificationsUnsupported: "This browser doesn't support notifications.",
     shortcuts: "Shortcuts: Space start/pause · N skip · R reset · F fullscreen",
+  },
+
+  /** About・Privacy・Terms へのリンク（Settings パネルの下）。YouTube の規約で、利用規約へのリンクをアプリ内に出す */
+  footer: {
+    label: "About Peaktime",
+    about: "About",
+    privacy: "Privacy",
+    terms: "Terms",
+    youtubeNotice: "By using Peaktime, you agree to the",
+    youtubeTerms: "YouTube Terms of Service",
+    youtubeTermsUrl: LINKS.youtubeTerms,
+  },
+
+  /** About・Privacy・Terms のページ（本文は lib/legalCopy.ts） */
+  pages: {
+    about,
+    privacy,
+    terms,
+    lastUpdated: `Last updated: ${LAST_UPDATED}`,
+    back: "Back to timer",
+    otherPages: "More about Peaktime",
   },
 } as const;

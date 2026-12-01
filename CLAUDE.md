@@ -52,7 +52,7 @@ DJセットの流れになぞらえた言葉で統一する。
 - 「次の曲」と「この曲はいらない」（ローカルで非表示にする）
 - 設定と最近の曲を `localStorage` に保存
 - PWA: ホーム画面に追加してアプリとして使える
-- About、プライバシーポリシー、利用規約のページ（YouTube APIの規約で必要）
+- About、プライバシーポリシー、利用規約のページ（YouTube APIの規約で必要）。本文は `lib/legalCopy.ts`。運営者は「Peaktime」とだけ書き、個人名は出さない。問い合わせ先は `CONTACT_EMAIL`（決まるまでは null で、ページには「公開前に載せる」と出す）。YouTube 利用規約へのリンクは、Settings パネルの一番下にも出す
 
 やらないこと（あとで。TASKS.mdの「後回し」を参照）:
 - アカウントとデバイス間の同期
@@ -70,6 +70,7 @@ DJセットの流れになぞらえた言葉で統一する。
 - YouTube Data API v3 は**サーバー側のジョブからだけ**呼ぶ。ブラウザからは絶対に呼ばない。
 - 取り込み・死活チェックのジョブは Vercel Cron で動かす
 - ユニットテストは Vitest、スモークテスト1本は Playwright
+- アクセス解析は Vercel Web Analytics（Cookie なし・個人を特定しない）。送るイベントは `lib/analytics.ts` に並べたものだけ（セッション開始・クイックスタート・Build-up をオン・曲のスキップ）。増やすときは Privacy のページ（`lib/legalCopy.ts`）も直す
 
 ## 全体構成
 

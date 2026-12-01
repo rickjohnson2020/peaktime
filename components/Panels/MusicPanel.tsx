@@ -1,5 +1,6 @@
 "use client";
 
+import { trackEvent } from "@/lib/analytics";
 import { copy } from "@/lib/copy";
 import { GENRES } from "@/lib/database.types";
 import { GENRE_BPM_RANGES } from "@/lib/genreBpm";
@@ -64,7 +65,10 @@ export function MusicPanel({ id, open, settings, update }: Props) {
         <input
           type="checkbox"
           checked={settings.rampEnabled}
-          onChange={(e) => update({ rampEnabled: e.target.checked })}
+          onChange={(e) => {
+            update({ rampEnabled: e.target.checked });
+            if (e.target.checked) trackEvent({ name: "build_up_enabled" });
+          }}
         />
       </label>
 

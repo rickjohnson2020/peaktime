@@ -9,6 +9,7 @@ import {
   type MouseEvent,
 } from "react";
 
+import { trackEvent } from "@/lib/analytics";
 import { unlockChime } from "@/lib/chime";
 import { copy } from "@/lib/copy";
 import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/format";
@@ -95,9 +96,12 @@ export function TimerScreen() {
     unlockChime();
     if (state.status === "running") music.pause();
     else music.start();
+    if (state.status === "idle") {
+      trackEvent({ name: "session_start", props: { source: "start", build_up: settings.rampEnabled } });
+    }
     setEverStarted(true);
     toggle();
-  }, [toggle, state.status, music]);
+  }, [toggle, state.status, music, settings.rampEnabled]);
 
   // クイックスタート: 設定を入れて保存し、同じ操作の中でタイマーと音楽を始める
   // （自動再生はユーザー操作の中でしか許されないので、設定の反映を待たない）
@@ -109,9 +113,20 @@ export function TimerScreen() {
       music.startWith({ bpm: musicTargetForSettings(next, "work", 0).bpm, genre: next.genre });
       startWith(toTimerConfig(next));
       setEverStarted(true);
+      trackEvent({ name: "quick_start", props: { preset: preset.id } });
+      trackEvent({ name: "session_start", props: { source: "quick_start", build_up: next.rampEnabled } });
     },
     [settings, updateSettings, music, startWith],
   );
+  const { next: nextMusic, notForMe: notForMeMusic } = music;
+  const nextMix = useCallback(() => {
+    trackEvent({ name: "mix_skipped", props: { reason: "next" } });
+    nextMusic();
+  }, [nextMusic]);
+  const notForMe = useCallback(() => {
+    trackEvent({ name: "mix_skipped", props: { reason: "not_for_me" } });
+    notForMeMusic();
+  }, [notForMeMusic]);
   const resetWithAudio = useCallback(() => {
     music.pause();
     reset();
@@ -268,8 +283,8 @@ export function TimerScreen() {
             status={music.status}
             playbackFailed={music.playbackFailed}
             initialVolume={settings.volume}
-            onNext={music.next}
-            onNotForMe={music.notForMe}
+            onNext={nextMix}
+            onNotForMe={notForMe}
             onStateChange={music.onPlayerStateChange}
             onError={music.onPlayerError}
           />

@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Jost } from "next/font/google";
 
@@ -22,7 +23,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jost.variable} antialiased`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* アクセス解析（Vercel Web Analytics。Cookie なし）。Vercel の画面で Analytics をオンにすると記録が始まる */}
+        <Analytics />
+      </body>
     </html>
   );
 }

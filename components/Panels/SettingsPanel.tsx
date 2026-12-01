@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { copy } from "@/lib/copy";
@@ -89,6 +90,22 @@ export function SettingsPanel({ id, open, settings, update }: Props) {
         </p>
       )}
       <p className="panel-hint">{t.shortcuts}</p>
+
+      {/* YouTube API の規約: アプリの中に YouTube 利用規約へのリンクを出す。About・Privacy・Terms へもここから行ける */}
+      <nav aria-label={copy.footer.label} className="panel-footer">
+        <p>
+          {copy.footer.youtubeNotice}{" "}
+          <a href={copy.footer.youtubeTermsUrl} target="_blank" rel="noopener noreferrer">
+            {copy.footer.youtubeTerms}
+          </a>
+          .
+        </p>
+        <p className="flex gap-4">
+          <Link href="/about">{copy.footer.about}</Link>
+          <Link href="/privacy">{copy.footer.privacy}</Link>
+          <Link href="/terms">{copy.footer.terms}</Link>
+        </p>
+      </nav>
     </Panel>
   );
 }
