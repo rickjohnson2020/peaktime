@@ -21,6 +21,8 @@ type Props = {
   /** 流している曲の BPM の範囲。分からなければ null */
   mixBpm: { min: number; max: number } | null;
   status: MusicStatus;
+  /** 再生できない曲が続いて止まった */
+  playbackFailed?: boolean;
   initialVolume: number;
   onNext: () => void;
   onNotForMe: () => void;
@@ -43,16 +45,17 @@ function emptyMessage(status: MusicStatus): string {
 }
 
 export function PlayerCard(props: Props) {
-  const { playerRef, title, mixBpm, status, initialVolume, onNext, onNotForMe, onStateChange, onError } = props;
+  const { playerRef, title, mixBpm, status, playbackFailed = false, initialVolume, onNext, onNotForMe, onStateChange, onError } = props;
   const hasTrack = title !== null;
 
   return (
     <section aria-label={copy.player.label} className="player-card">
       <div className="player-card-bar">
-        <p className="player-card-title" title={title ?? undefined}>
-          {hasTrack ? copy.player.nowPlaying(title) : ""}
+        {/* 再生できない曲が続いたら、曲名の代わりに案内を出す（role="status" で読み上げにも伝える） */}
+        <p className="player-card-title" title={title ?? undefined} role={playbackFailed ? "status" : undefined}>
+          {playbackFailed ? copy.player.playbackFailed : hasTrack ? copy.player.nowPlaying(title) : ""}
         </p>
-        {hasTrack && mixBpm && <span className="player-card-bpm">{copy.player.mixBpm(mixBpm.min, mixBpm.max)}</span>}
+        {hasTrack && mixBpm && !playbackFailed && <span className="player-card-bpm">{copy.player.mixBpm(mixBpm.min, mixBpm.max)}</span>}
         {/* アイコンだけだとタイマーの Skip（⏭）と紛らわしいので、文字のボタンにする */}
         <button type="button" className="player-card-button" onClick={onNext} disabled={!hasTrack}>
           {copy.player.next}

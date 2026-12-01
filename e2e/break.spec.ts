@@ -83,7 +83,8 @@ test("一時停止: 休憩に入るとフェードアウトして止め、休憩
 test("リングの中の時間を押すと Timer パネルが開き、Escape で閉じると時間のボタンにフォーカスが戻る", async ({ page }) => {
   await installMusicFakes(page, () => work);
   await page.goto("/");
-  const timerButton = page.getByRole("button", { name: "Timer settings" });
+  // 読み上げの名前は、見えている文字のあとに「Timer settings」（見えている文字を名前に含める: WCAG 2.5.3）
+  const timerButton = page.getByRole("button", { name: /^Focus\s*25:00\s*Set 1 of 4\s*,\s*Timer settings$/ });
   await timerButton.click();
   await expect(page.getByRole("region", { name: "Timer", exact: true })).toBeVisible();
   await expect(timerButton).toHaveAttribute("aria-expanded", "true");

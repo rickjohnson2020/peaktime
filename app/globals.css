@@ -53,6 +53,11 @@ body {
     transition: background 1s;
     pointer-events: none;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .background-glow {
+      transition: none;
+    }
+  }
 
 
   /* タイマーの操作ボタン。タップ領域は 44px 以上 */

@@ -184,3 +184,24 @@ test("その BPM とジャンルの曲がなければ、案内を出す", async 
   await page.goto("/");
   await expect(page.getByText("No mixes for this BPM and genre yet. Try another BPM.")).toBeVisible();
 });
+
+test("再生できない曲が4回続いたら次を試すのをやめて案内を出し、「Next mix」でもう一度試せる", async ({ page }) => {
+  const four = [fakeTrack(1), fakeTrack(2), fakeTrack(3), fakeTrack(4), fakeTrack(5)];
+  await installMusicFakes(page, () => four);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect.poll(() => loads(page)).toHaveLength(1);
+  const card = page.getByRole("region", { name: "Music player" });
+
+  for (let i = 0; i < 3; i++) await fireYt(page, "error"); // 3回までは次の曲へ進む
+  await expect.poll(() => loads(page)).toHaveLength(4);
+  await expect(card.getByRole("status")).toHaveCount(0);
+
+  await fireYt(page, "error"); // 4回目でやめる
+  await expect(card.getByRole("status")).toHaveText("Couldn't play these mixes. Try Next mix or another BPM.");
+  expect(await loads(page)).toHaveLength(4);
+
+  await card.getByRole("button", { name: "Next mix" }).click();
+  await expect.poll(() => loads(page)).toHaveLength(5);
+  await expect(card.getByRole("status")).toHaveCount(0);
+});

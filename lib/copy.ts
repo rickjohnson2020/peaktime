@@ -80,15 +80,16 @@ export const copy = {
     tempo: (p: QuickStartPreset) => `${quickStartTempo(p)} · ${genreLabels[p.genre]}`,
     /** 「 · 25/5」 */
     timer: (p: QuickStartPreset) => ` · ${p.workMin}/${p.shortMin}`,
-    ariaLabel: (p: QuickStartPreset) =>
-      `${quickStartNames[p.id]}, ${p.ramp ? `${p.ramp.startBpm} to ${p.ramp.endBpm}` : p.bpm} BPM, ${genreLabels[p.genre]}, ${p.workMin} minute focus, ${p.shortMin} minute cooldown`,
+    /** 読み上げ用に添える時間（見えている「· 25/5」の代わり。狭い画面では見えていないため） */
+    spokenTimer: (p: QuickStartPreset) => `, ${p.workMin} minute focus, ${p.shortMin} minute cooldown`,
   },
 
   /** リングの中の BPM のバッジ（例: "150 BPM · Hard techno"） */
   bpmBadge: (bpm: number, genreLabel: string) => `${bpm} BPM · ${genreLabel}`,
   bpmBadgeHint: "Change BPM and genre",
   /** リングの中の時間（押すと Timer パネルが開く）。時間を名前に含めると毎秒読み上げられるので、固定の名前にする */
-  timerButton: "Timer settings",
+  /** 時間のボタンの名前の末尾に添える（例: "Focus 25:00 Set 1 of 4, Timer settings"） */
+  timerButton: ", Timer settings",
 
   /** プレーヤーのカード */
   player: {
@@ -97,6 +98,7 @@ export const copy = {
     loading: "Finding mixes…",
     noMixes: "No mixes for this BPM and genre yet. Try another BPM.",
     loadFailed: "Couldn't load mixes. Check your connection.",
+    playbackFailed: "Couldn't play these mixes. Try Next mix or another BPM.",
     nowPlaying: (title: string) => `♪ ${title}`,
     /** 流している曲の BPM（範囲なら「147–155 BPM」） */
     mixBpm: (min: number, max: number) => (min === max ? `${min} BPM` : `${min}–${max} BPM`),

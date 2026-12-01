@@ -68,6 +68,8 @@ export function useMusic(input: {
   /** 取得に失敗した組み合わせ */
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [current, setCurrent] = useState<PublicTrack | null>(null);
+  /** 再生できない曲が続いて、次の曲を試すのをやめた（案内を出す） */
+  const [playbackFailed, setPlaybackFailed] = useState(false);
   const hidden = hiddenStore.useList();
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
 
@@ -120,6 +122,7 @@ export function useMusic(input: {
     (track: PublicTrack, autoplay: boolean, fromKey: string) => {
       recentStore.add(track.youtube_id);
       currentKeyRef.current = fromKey;
+      setPlaybackFailed(false);
       setCurrent(track);
       playerRef.current?.load(track.youtube_id, {
         startSeconds: randomStartSeconds(track.duration_sec, Math.random()),
@@ -296,7 +299,10 @@ export function useMusic(input: {
 
   const onPlayerStateChange = useCallback(
     (state: string) => {
-      if (state === "playing") errorStreakRef.current = 0;
+      if (state === "playing") {
+        errorStreakRef.current = 0;
+        setPlaybackFailed(false);
+      }
       if (state === "ended") next();
     },
     [next],
@@ -306,6 +312,7 @@ export function useMusic(input: {
   const onPlayerError = useCallback(() => {
     errorStreakRef.current++;
     if (errorStreakRef.current <= MAX_ERROR_STREAK) next();
+    else setPlaybackFailed(true);
   }, [next]);
 
   const status: MusicStatus = tracks
@@ -316,5 +323,22 @@ export function useMusic(input: {
       ? "error"
       : "loading";
 
-  return { current, status, start, startWith, pause, next, notForMe, onPlayerStateChange, onPlayerError };
+  const nextByUser = useCallback(() => {
+    // 「次の曲」を押したら、続けて失敗した回数を数え直す（もう一度試せるように）
+    errorStreakRef.current = 0;
+    next();
+  }, [next]);
+
+  return {
+    current,
+    status,
+    playbackFailed,
+    start,
+    startWith,
+    pause,
+    next: nextByUser,
+    notForMe,
+    onPlayerStateChange,
+    onPlayerError,
+  };
 }

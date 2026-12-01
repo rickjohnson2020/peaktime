@@ -18,14 +18,20 @@ export function QuickStart({ onStart }: Props) {
           key={preset.id}
           type="button"
           className="quick-start-button"
-          aria-label={t.ariaLabel(preset)}
           onClick={() => onStart(preset)}
         >
-          <span className="quick-start-name">{t.name[preset.id]}</span>
+          {/* 読み上げの名前は見えている文字から作る（見えている文字を名前に含める: WCAG 2.5.3）。
+              「· 25/5」は狭い画面では隠すので、読み上げには別に時間を添える */}
+          <span className="quick-start-name">
+            {t.name[preset.id]}
+            <span className="sr-only">, </span>
+          </span>
           <span className="quick-start-detail">
             {t.tempo(preset)}
-            {/* 狭い画面では時間（どれも 25/5）を省き、3つを1行に収める */}
-            <span className="quick-start-timer">{t.timer(preset)}</span>
+            <span className="quick-start-timer" aria-hidden="true">
+              {t.timer(preset)}
+            </span>
+            <span className="sr-only">{t.spokenTimer(preset)}</span>
           </span>
         </button>
       ))}

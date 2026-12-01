@@ -27,10 +27,13 @@ test("初めて開くとプリセットが3つ出て、その曲の一覧を先�
   await page.goto("/");
   const group = quickStart(page);
   await expect(group.getByRole("button")).toHaveCount(3);
-  await expect(group.getByRole("button", { name: /Warm-up, 128 BPM, House, 25 minute focus, 5 minute cooldown/ })).toBeVisible();
-  await expect(group.getByText("128 · House · 25/5", { exact: true })).toBeVisible();
-  await expect(group.getByText("140 · Techno · 25/5", { exact: true })).toBeVisible();
-  await expect(group.getByText("124→140 · Techno · 25/5", { exact: true })).toBeVisible();
+  // 読み上げの名前は、見えている文字（Warm-up / 128 · House）を含み、狭い画面で隠す時間も添える（WCAG 2.5.3）
+  await expect(group.getByRole("button", { name: /^Warm-up\s*,\s*128 · House\s*,\s*25 minute focus, 5 minute cooldown$/ })).toBeVisible();
+  // 見えている文字（PC の幅なので「· 25/5」も出る）
+  const buttons = group.getByRole("button");
+  await expect(buttons.nth(0)).toHaveText(/^Warm-up.*128 · House · 25\/5/);
+  await expect(buttons.nth(1)).toHaveText(/^Peak.*140 · Techno · 25\/5/);
+  await expect(buttons.nth(2)).toHaveText(/^Build-up.*124→140 · Techno · 25\/5/);
   await expect.poll(() => fakes.requests).toEqual(expect.arrayContaining(["?bpm=128&genre=house", "?bpm=140&genre=techno"]));
 });
 

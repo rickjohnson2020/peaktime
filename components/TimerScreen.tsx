@@ -207,7 +207,6 @@ export function TimerScreen() {
             <button
               type="button"
               className="timer-button"
-              aria-label={copy.timerButton}
               aria-expanded={openPanel === "timer"}
               aria-controls={PANEL_IDS.timer}
               onClick={(e) => togglePanel("timer", e.currentTarget)}
@@ -219,6 +218,8 @@ export function TimerScreen() {
                 rounds={config.rounds}
                 stage={target.stage}
               />
+              {/* 読み上げの名前は、見えている文字のあとに「Timer settings」を添える（見えている文字を名前に含める: WCAG 2.5.3） */}
+              <span className="sr-only">{copy.timerButton}</span>
             </button>
             <BpmBadge
               bpm={target.bpm}
@@ -265,6 +266,7 @@ export function TimerScreen() {
                 : null
             }
             status={music.status}
+            playbackFailed={music.playbackFailed}
             initialVolume={settings.volume}
             onNext={music.next}
             onNotForMe={music.notForMe}
