@@ -240,6 +240,18 @@ body {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* 3つのプリセットを1行に収めるため、狭い画面ではボタンの余白を詰め、時間（· 25/5）を省く */
+  @media (max-width: 479px) {
+    .quick-start {
+      gap: 6px;
+    }
+    .quick-start-button {
+      padding: 6px 10px;
+    }
+    .quick-start-timer {
+      display: none;
+    }
+  }
 
   /*
    * 縦が短い画面（iPhone の Safari など）でプレーヤーがタイマーの下に来るときは、

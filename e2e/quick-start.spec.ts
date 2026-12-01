@@ -22,14 +22,15 @@ function tracksFor(bpm: number, genre: string) {
 const loads = async (page: Page) => (await ytCalls(page)).filter((c) => c.type === "load");
 const quickStart = (page: Page) => page.getByRole("group", { name: "Quick start" });
 
-test("初めて開くとプリセットが2つ出て、その曲の一覧を先に取っておく", async ({ page }) => {
+test("初めて開くとプリセットが3つ出て、その曲の一覧を先に取っておく", async ({ page }) => {
   const fakes = await installMusicFakes(page, tracksFor);
   await page.goto("/");
   const group = quickStart(page);
-  await expect(group.getByRole("button")).toHaveCount(2);
+  await expect(group.getByRole("button")).toHaveCount(3);
   await expect(group.getByRole("button", { name: /Warm-up, 128 BPM, House, 25 minute focus, 5 minute cooldown/ })).toBeVisible();
-  await expect(group.getByText("128 · House · 25/5")).toBeVisible();
-  await expect(group.getByText("140 · Techno · 25/5")).toBeVisible();
+  await expect(group.getByText("128 · House · 25/5", { exact: true })).toBeVisible();
+  await expect(group.getByText("140 · Techno · 25/5", { exact: true })).toBeVisible();
+  await expect(group.getByText("124→140 · Techno · 25/5", { exact: true })).toBeVisible();
   await expect.poll(() => fakes.requests).toEqual(expect.arrayContaining(["?bpm=128&genre=house", "?bpm=140&genre=techno"]));
 });
 
@@ -110,7 +111,7 @@ for (const vp of [
     await installMusicFakes(page, tracksFor);
     await page.goto("/");
     const buttons = quickStart(page).getByRole("button");
-    const boxes = await Promise.all([0, 1].map(async (i) => (await buttons.nth(i).boundingBox())!));
+    const boxes = await Promise.all([0, 1, 2].map(async (i) => (await buttons.nth(i).boundingBox())!));
     const start = (await page.getByRole("button", { name: "Start" }).boundingBox())!;
     const toolbar = (await page.getByRole("navigation", { name: "Panels" }).boundingBox())!;
     for (const box of boxes) {
@@ -118,7 +119,8 @@ for (const vp of [
       expect(box.y).toBeGreaterThanOrEqual(start.y + start.height);
       expect(box.y + box.height).toBeLessThanOrEqual(toolbar.y);
     }
-    // 2つ横に並ぶ（折り返さない）
-    expect(boxes[0].y).toBe(boxes[1].y);
+    // 3つ横に並ぶ（折り返さない）
+    expect(boxes[1].y).toBe(boxes[0].y);
+    expect(boxes[2].y).toBe(boxes[0].y);
   });
 }

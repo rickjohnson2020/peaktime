@@ -39,6 +39,10 @@ const custom: Settings = {
   volume: 42,
   bpm: 140,
   genre: "hard-techno",
+  rampEnabled: true,
+  startBpm: 140,
+  endBpm: 160,
+  steps: 4,
   chime: false,
   notifications: true,
 };
@@ -73,6 +77,7 @@ describe("parseSettings", () => {
       genre: DEFAULT_SETTINGS.genre,
       chime: DEFAULT_SETTINGS.chime,
       volume: DEFAULT_SETTINGS.volume,
+      endBpm: 150, // ジャンルが techno に戻ったので、techno の上限に寄る
     });
   });
 
@@ -198,5 +203,22 @@ describe("GENRE_BPM_RANGES", () => {
   it("設定全体の BPM の上下限は、全ジャンルの範囲をまとめたもの", () => {
     expect(LIMITS.bpm.min).toBe(Math.min(...GENRES.map((g) => GENRE_BPM_RANGES[g].min)));
     expect(LIMITS.bpm.max).toBe(Math.max(...GENRES.map((g) => GENRE_BPM_RANGES[g].max)));
+  });
+});
+
+describe("Build-up の設定", () => {
+  it("初期値はオフ・124 → 140・3ステップ", () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ rampEnabled: false, startBpm: 124, endBpm: 140, steps: 3 });
+  });
+
+  it("ステップ数は 2〜4 に収め、開始・終了の BPM はジャンルの範囲に収める", () => {
+    const parsed = parseSettings({ ...DEFAULT_SETTINGS, genre: "hard-techno", steps: 9, startBpm: 120, endBpm: 200 });
+    expect(parsed).toMatchObject({ steps: 4, startBpm: 136, endBpm: 165 });
+    expect(parseSettings({ ...DEFAULT_SETTINGS, steps: 1 }).steps).toBe(2);
+  });
+
+  it("ジャンルを変えたら、開始・終了の BPM も範囲に寄せる", () => {
+    const next = normalizeSettings({ ...DEFAULT_SETTINGS, genre: "drum-and-bass" });
+    expect(next).toMatchObject({ startBpm: 160, endBpm: 160 });
   });
 });

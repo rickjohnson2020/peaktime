@@ -4,6 +4,7 @@
 
 import { GENRES, type Genre } from "./database.types";
 import { ANY_GENRE_BPM_RANGE, clampBpmToGenre } from "./genreBpm";
+import { MAX_RAMP_STEPS, MIN_RAMP_STEPS } from "./ramp";
 import type { TimerConfig } from "./timer";
 
 /** 休憩中の音楽: 一時停止 / 音量を下げる（30%） / 遅いミックスに切り替える（CLAUDE.md「Tempo ramp」） */
@@ -24,12 +25,27 @@ export type Settings = {
   /** 選んでいる BPM（ジャンルごとの範囲の中。lib/genreBpm.ts） */
   bpm: number;
   genre: Genre;
+  /** Build-up（Tempo ramp）: 作業中に startBpm から endBpm へ steps 段階で変える。オンの間は bpm の代わりに使う */
+  rampEnabled: boolean;
+  startBpm: number;
+  endBpm: number;
+  /** ステージの数（2〜4） */
+  steps: number;
   chime: boolean;
   /** ブラウザ通知。オンにするのはユーザーが許可したときだけ */
   notifications: boolean;
 };
 
-export type NumericSettingKey = "workMin" | "shortMin" | "longMin" | "rounds" | "volume" | "bpm";
+export type NumericSettingKey =
+  | "workMin"
+  | "shortMin"
+  | "longMin"
+  | "rounds"
+  | "volume"
+  | "bpm"
+  | "startBpm"
+  | "endBpm"
+  | "steps";
 
 /** 数値の設定の範囲と、＋−ボタン1回で変わる量 */
 export const LIMITS: Record<NumericSettingKey, { min: number; max: number; step: number }> = {
@@ -40,6 +56,9 @@ export const LIMITS: Record<NumericSettingKey, { min: number; max: number; step:
   volume: { min: 0, max: 100, step: 1 },
   // ジャンルごとの範囲はさらに狭い（normalizeSettings で収める）
   bpm: { min: ANY_GENRE_BPM_RANGE.min, max: ANY_GENRE_BPM_RANGE.max, step: 1 },
+  startBpm: { min: ANY_GENRE_BPM_RANGE.min, max: ANY_GENRE_BPM_RANGE.max, step: 1 },
+  endBpm: { min: ANY_GENRE_BPM_RANGE.min, max: ANY_GENRE_BPM_RANGE.max, step: 1 },
+  steps: { min: MIN_RAMP_STEPS, max: MAX_RAMP_STEPS, step: 1 },
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +71,10 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 70,
   bpm: 128,
   genre: "techno",
+  rampEnabled: false,
+  startBpm: 124,
+  endBpm: 140,
+  steps: 3,
   chime: true,
   notifications: false,
 };
@@ -106,12 +129,16 @@ export function toTimerConfig(settings: Settings): TimerConfig {
 }
 
 /**
- * 項目どうしの関係を整える: BPM を選んでいるジャンルの範囲に収める（ジャンルを変えたときは近い値に寄せる）。
- * 変わらなければ同じオブジェクトを返す。
+ * 項目どうしの関係を整える: BPM（Build-up の開始・終了も）を選んでいるジャンルの範囲に収める
+ * （ジャンルを変えたときは近い値に寄せる）。変わらなければ同じオブジェクトを返す。
  */
 export function normalizeSettings(settings: Settings): Settings {
   const bpm = clampBpmToGenre(settings.bpm, settings.genre);
-  return bpm === settings.bpm ? settings : { ...settings, bpm };
+  const startBpm = clampBpmToGenre(settings.startBpm, settings.genre);
+  const endBpm = clampBpmToGenre(settings.endBpm, settings.genre);
+  return bpm === settings.bpm && startBpm === settings.startBpm && endBpm === settings.endBpm
+    ? settings
+    : { ...settings, bpm, startBpm, endBpm };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -128,7 +155,7 @@ export function parseSettings(raw: unknown): Settings {
     const v = src[key];
     return typeof v === "number" && Number.isFinite(v) ? clampSetting(key, v) : DEFAULT_SETTINGS[key];
   };
-  const bool = (key: "autoAdvance" | "chime" | "notifications"): boolean => {
+  const bool = (key: "autoAdvance" | "chime" | "notifications" | "rampEnabled"): boolean => {
     const v = src[key];
     return typeof v === "boolean" ? v : DEFAULT_SETTINGS[key];
   };
@@ -146,6 +173,10 @@ export function parseSettings(raw: unknown): Settings {
     volume: num("volume"),
     bpm: num("bpm"),
     genre: GENRES.includes(src.genre as Genre) ? (src.genre as Genre) : DEFAULT_SETTINGS.genre,
+    rampEnabled: bool("rampEnabled"),
+    startBpm: num("startBpm"),
+    endBpm: num("endBpm"),
+    steps: num("steps"),
     chime: bool("chime"),
     notifications: bool("notifications"),
   });

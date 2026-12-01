@@ -15,10 +15,18 @@ const genreLabels = {
   "drum-and-bass": "Drum & bass",
 } satisfies Record<Genre, string>;
 
-const quickStartNames = { "warm-up": "Warm-up", peak: "Peak" } satisfies Record<QuickStartPreset["id"], string>;
+const quickStartNames = {
+  "warm-up": "Warm-up",
+  peak: "Peak",
+  "build-up": "Build-up",
+} satisfies Record<QuickStartPreset["id"], string>;
 
-/** クイックスタートの「128 · House · 25/5」 */
-const quickStartDetail = (p: QuickStartPreset) => `${p.bpm} · ${genreLabels[p.genre]} · ${p.workMin}/${p.shortMin}`;
+/** クイックスタートの BPM の部分（Build-up なら「124→140」） */
+const quickStartTempo = (p: QuickStartPreset) => (p.ramp ? `${p.ramp.startBpm}→${p.ramp.endBpm}` : String(p.bpm));
+
+/** Build-up のステージ名: 最初が Warm-up、最後が Peak、その間は Build-up（CLAUDE.md「画面上の用語」） */
+const rampStageName = (index: number, count: number) =>
+  index === 0 ? "Warm-up" : index === count - 1 ? "Peak" : "Build-up";
 
 export const copy = {
   appName: "Peaktime",
@@ -30,6 +38,9 @@ export const copy = {
     short: "Short cooldown",
     long: "Long cooldown",
   } satisfies Record<Phase, string>,
+
+  /** Build-up の作業中に、フェーズ名に添える今のステージ（例: "Focus · Warm-up"） */
+  phaseWithStage: (phase: string, index: number, count: number) => `${phase} · ${rampStageName(index, count)}`,
 
   /** 作業セッションの進み具合（例: "Set 2 of 4"） */
   setProgress: (round: number, rounds: number) => `Set ${round} of ${rounds}`,
@@ -59,9 +70,12 @@ export const copy = {
   quickStart: {
     label: "Quick start",
     name: quickStartNames,
-    detail: quickStartDetail,
+    /** 「128 · House」（狭い画面ではこれだけを出す） */
+    tempo: (p: QuickStartPreset) => `${quickStartTempo(p)} · ${genreLabels[p.genre]}`,
+    /** 「 · 25/5」 */
+    timer: (p: QuickStartPreset) => ` · ${p.workMin}/${p.shortMin}`,
     ariaLabel: (p: QuickStartPreset) =>
-      `${quickStartNames[p.id]}, ${p.bpm} BPM, ${genreLabels[p.genre]}, ${p.workMin} minute focus, ${p.shortMin} minute cooldown`,
+      `${quickStartNames[p.id]}, ${p.ramp ? `${p.ramp.startBpm} to ${p.ramp.endBpm}` : p.bpm} BPM, ${genreLabels[p.genre]}, ${p.workMin} minute focus, ${p.shortMin} minute cooldown`,
   },
 
   /** リングの中の BPM のバッジ（例: "150 BPM · Hard techno"） */
@@ -129,6 +143,14 @@ export const copy = {
     bpmChips: "Common BPMs",
     bpmRange: (genre: string, min: number, max: number) => `${genre}: ${min}–${max} BPM`,
     genre: "Genre",
+    buildUp: "Build-up",
+    buildUpHint: "Raise the tempo during each focus set",
+    startBpm: "Start BPM",
+    endBpm: "End BPM",
+    steps: "Steps",
+    /** 「Warm-up 124 → 132 → Peak 140 over 25 min」 */
+    rampPreview: (bpms: readonly number[], minutes: number) =>
+      `Warm-up ${[...bpms.slice(0, -1).map(String), `Peak ${bpms[bpms.length - 1]}`].join(" → ")} over ${minutes} min`,
   },
 
   settingsPanel: {

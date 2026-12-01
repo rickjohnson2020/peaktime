@@ -12,9 +12,9 @@ import {
 import { unlockChime } from "@/lib/chime";
 import { copy } from "@/lib/copy";
 import { formatRemaining, remainingFraction, remainingMinutes } from "@/lib/format";
-import { musicTarget } from "@/lib/musicMode";
+import { musicTargetForSettings } from "@/lib/musicMode";
 import { applyQuickStart, QUICK_START_PRESETS, type QuickStartPreset } from "@/lib/quickStart";
-import { toTimerConfig } from "@/lib/settings";
+import { DEFAULT_SETTINGS, toTimerConfig } from "@/lib/settings";
 import { remainingMs } from "@/lib/timer";
 import { useFullscreen } from "@/lib/useFullscreen";
 import { useMusic } from "@/lib/useMusic";
@@ -39,7 +39,11 @@ import { Timer } from "./Timer";
 import type { YouTubePlayerHandle } from "./YouTubePlayer";
 
 /** クイックスタートの曲の一覧を、開いたときに先に取っておく（押した操作の中で、すぐ再生を始めるため） */
-const QUICK_START_TARGETS = QUICK_START_PRESETS.map(({ bpm, genre }) => ({ bpm, genre }));
+// Build-up のプリセットは最初のステージの BPM（設定の値に関係なく、プリセットの値だけで決まる）
+const QUICK_START_TARGETS = QUICK_START_PRESETS.map((preset) => {
+  const settings = applyQuickStart(DEFAULT_SETTINGS, preset);
+  return { bpm: musicTargetForSettings(settings, "work", 0).bpm, genre: settings.genre };
+});
 
 // タイマー画面全体。状態は useTimer / useSettings に任せ、ここは組み立てと表示だけを行う。
 
@@ -62,13 +66,14 @@ export function TimerScreen() {
   const playerRef = useRef<YouTubePlayerHandle>(null);
 
   // 今流すべき音楽（休憩中は、設定に応じて一時停止 / 音量30% / 遅いミックス）
-  const target = musicTarget({
-    phase: state.phase,
-    breakMode: settings.breakMode,
-    bpm: settings.bpm,
-    genre: settings.genre,
-    volume: settings.volume,
-  });
+  const left = now === null ? state.remainingMs : remainingMs(state, now);
+  // 今流すべき音楽（Build-up なら経過時間のステージの BPM。休憩中は設定に応じて一時停止 / 音量30% / 遅いミックス）
+  const target = musicTargetForSettings(
+    settings,
+    state.phase,
+    (state.durationMs - left) / 1000,
+    state.phase === "work" ? state.durationMs / 1000 : undefined,
+  );
   const music = useMusic({
     playerRef,
     bpm: target.bpm,
@@ -101,7 +106,7 @@ export function TimerScreen() {
       unlockChime();
       const next = applyQuickStart(settings, preset);
       updateSettings(next);
-      music.startWith({ bpm: next.bpm, genre: next.genre });
+      music.startWith({ bpm: musicTargetForSettings(next, "work", 0).bpm, genre: next.genre });
       startWith(toTimerConfig(next));
       setEverStarted(true);
     },
@@ -159,7 +164,6 @@ export function TimerScreen() {
   }, []);
 
   // サーバー描画中（now が null）は、止まっている状態と同じ表示にする
-  const left = now === null ? state.remainingMs : remainingMs(state, now);
   const time = formatRemaining(left);
   const phaseLabel = copy.phase[state.phase];
 
@@ -208,7 +212,13 @@ export function TimerScreen() {
               aria-controls={PANEL_IDS.timer}
               onClick={(e) => togglePanel("timer", e.currentTarget)}
             >
-              <Timer phase={state.phase} remainingMs={left} round={state.round} rounds={config.rounds} />
+              <Timer
+                phase={state.phase}
+                remainingMs={left}
+                round={state.round}
+                rounds={config.rounds}
+                stage={target.stage}
+              />
             </button>
             <BpmBadge
               bpm={target.bpm}
