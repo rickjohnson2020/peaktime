@@ -2,7 +2,7 @@
 // 用語は CLAUDE.md の「画面上の用語」（Set / Cooldown / Warm-up / Peak / Build-up）に合わせる。
 
 import type { Genre } from "./database.types";
-import { about, LAST_UPDATED, LINKS, privacy, terms } from "./legalCopy";
+import { about, CONTACT_EMAIL, LAST_UPDATED, LINKS, privacy, terms } from "./legalCopy";
 import type { QuickStartPreset } from "./quickStart";
 import type { BreakMode } from "./settings";
 import type { Phase } from "./timer";
@@ -197,6 +197,9 @@ export const copy = {
     youtubeNotice: "By using Peaktime, you agree to the",
     youtubeTerms: "YouTube Terms of Service",
     youtubeTermsUrl: LINKS.youtubeTerms,
+    /** フィードバックの送り先（問い合わせ先と同じ。件名を入れておく）。問い合わせ先がなければ出さない */
+    feedback: "Send feedback",
+    feedbackUrl: CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Peaktime feedback")}` : null,
   },
 
   /** About・Privacy・Terms のページ（本文は lib/legalCopy.ts） */

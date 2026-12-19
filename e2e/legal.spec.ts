@@ -96,3 +96,13 @@ test("About に BPM とジャンルは Peaktime が付けたものだと書き�
   await expect(page.getByRole("heading", { name: "Rights holders" })).toBeVisible();
   await expect(page.getByText("would like it removed from Peaktime", { exact: false })).toBeVisible();
 });
+
+test("Settings パネルから、件名の入ったメールでフィードバックを送れる", async ({ page }) => {
+  await installMusicFakes(page, () => [fakeTrack(1)]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "About Peaktime" }).getByRole("link", { name: "Send feedback" })).toHaveAttribute(
+    "href",
+    "mailto:getpeaktime@gmail.com?subject=Peaktime%20feedback",
+  );
+});

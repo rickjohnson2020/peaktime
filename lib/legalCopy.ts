@@ -22,7 +22,7 @@ export type Section = { heading: string; paragraphs: Inline[][] };
 export type LegalPageCopy = { title: string; intro: Inline[]; sections: Section[] };
 
 const contact: Inline[] = CONTACT_EMAIL
-  ? ["Questions or requests: ", { text: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` }, "."]
+  ? ["Questions, requests, or feedback: ", { text: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` }, "."]
   : ["A contact email address will be added here before Peaktime launches."];
 
 export const about: LegalPageCopy = {

@@ -104,6 +104,7 @@ export function SettingsPanel({ id, open, settings, update }: Props) {
           <Link href="/about">{copy.footer.about}</Link>
           <Link href="/privacy">{copy.footer.privacy}</Link>
           <Link href="/terms">{copy.footer.terms}</Link>
+          {copy.footer.feedbackUrl && <a href={copy.footer.feedbackUrl}>{copy.footer.feedback}</a>}
         </p>
       </nav>
     </Panel>

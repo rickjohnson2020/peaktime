@@ -66,7 +66,7 @@
 
 - [ ] 30秒のデモ動画: Warm-upからPeakまで上がっていくBuild-upのセッション
 - [ ] 投稿先: r/productivity、r/GetStudying、r/Techno（各サブレディットの宣伝ルールを先に確認する）、Show HN、Product Hunt
-- [ ] アプリ内にフィードバック用のリンク
+- [x] アプリ内にフィードバック用のリンク（Settings パネルの下の「Send feedback」。件名入りのメール）
 
 ## 後回し（実際のユーザーから要望が出てから）
 
