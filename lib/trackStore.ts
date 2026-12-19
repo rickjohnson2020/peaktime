@@ -59,5 +59,10 @@ export function createHealthStore(client: ServerSupabaseClient): HealthStore {
       const { error } = await client.from("tracks").update(update).eq("youtube_id", youtubeId);
       if (error) throw new Error(`Failed to update track: ${error.message}`);
     },
+
+    async deleteTrack(youtubeId: string) {
+      const { error } = await client.from("tracks").delete().eq("youtube_id", youtubeId);
+      if (error) throw new Error(`Failed to delete track: ${error.message}`);
+    },
   };
 }

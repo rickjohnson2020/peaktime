@@ -30,6 +30,7 @@ function video(overrides: Partial<VideoInfo> = {}): VideoInfo {
     embeddable: true,
     privacyStatus: "public",
     liveBroadcastContent: "none",
+    madeForKids: false,
     ...overrides,
   };
 }
@@ -81,6 +82,7 @@ describe("evaluateVideo（CLAUDE.md の絞り込み条件）", () => {
     ["非公開・限定公開", { privacyStatus: "unlisted" }, "not_public"],
     ["埋め込み不可", { embeddable: false }, "not_embeddable"],
     ["ライブ配信中", { liveBroadcastContent: "live" }, "live_or_upcoming"],
+    ["子ども向け", { madeForKids: true }, "made_for_kids"],
     ["40分未満", { duration: "PT39M59S" }, "too_short"],
     ["長さが読めない", { duration: "" }, "too_short"],
     ["再生回数 1,000 未満", { viewCount: 999 }, "too_few_views"],
@@ -290,8 +292,9 @@ describe("youtube.ts（偽物の fetch）", () => {
             snippet: { title: "T", description: "D", channelTitle: "C", liveBroadcastContent: "none" },
             contentDetails: { duration: "PT1H" },
             statistics: { viewCount: "12345" },
-            status: { embeddable: true, privacyStatus: "public" },
+            status: { embeddable: true, privacyStatus: "public", madeForKids: false },
           },
+          // madeForKids がない: 確かめられないので、子ども向けとして扱う（埋め込まない側に倒す）
           { id: "b", snippet: { title: "Hidden views" }, status: { embeddable: false, privacyStatus: "public" } },
         ],
       });
@@ -306,8 +309,9 @@ describe("youtube.ts（偽物の fetch）", () => {
       embeddable: true,
       privacyStatus: "public",
       liveBroadcastContent: "none",
+      madeForKids: false,
     });
-    expect(b).toMatchObject({ viewCount: null, embeddable: false, duration: "" });
+    expect(b).toMatchObject({ viewCount: null, embeddable: false, duration: "", madeForKids: true });
   });
 
   it("videos.list は51件以上を受け付けない", async () => {

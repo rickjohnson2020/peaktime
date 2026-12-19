@@ -8,7 +8,7 @@
 /** 問い合わせ先（Peaktime 専用の Gmail。運営者の個人のアドレスは載せない）。null にすると「公開前に載せる」と出す */
 export const CONTACT_EMAIL: string | null = "getpeaktime@gmail.com";
 
-export const LAST_UPDATED = "December 1, 2026";
+export const LAST_UPDATED = "December 19, 2026";
 
 export const LINKS = {
   youtubeTerms: "https://www.youtube.com/t/terms",
@@ -37,6 +37,9 @@ export const about: LegalPageCopy = {
         ],
         [
           "Mixes come from a curated library: long DJ mixes whose BPM is stated in the title or description, plus staff picks we listen to while working. You never have to search.",
+        ],
+        [
+          "The BPM and genre shown for each mix are labels added by Peaktime. They are not provided by YouTube and may not be exact for every part of a mix.",
         ],
       ],
     },
@@ -146,6 +149,14 @@ export const terms: LegalPageCopy = {
         ],
         [
           "Mixes, titles, and channel names belong to their creators. A mix may become unavailable at any time if it is removed or restricted on YouTube.",
+        ],
+      ],
+    },
+    {
+      heading: "Rights holders",
+      paragraphs: [
+        [
+          "If you own the rights to a mix and would like it removed from Peaktime, contact us and we will remove it from our library promptly. This does not affect the video on YouTube itself.",
         ],
       ],
     },

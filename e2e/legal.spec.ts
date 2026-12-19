@@ -88,3 +88,11 @@ test("問い合わせ先のメールアドレスが、About・Privacy・Terms �
     await expect(page.getByText("will be added here before Peaktime launches")).toHaveCount(0);
   }
 });
+
+test("About に BPM とジャンルは Peaktime が付けたものだと書き、Terms に権利者の削除依頼の窓口がある", async ({ page }) => {
+  await page.goto("/about");
+  await expect(page.getByText("They are not provided by YouTube", { exact: false })).toBeVisible();
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { name: "Rights holders" })).toBeVisible();
+  await expect(page.getByText("would like it removed from Peaktime", { exact: false })).toBeVisible();
+});

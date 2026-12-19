@@ -81,6 +81,14 @@ export const copy = {
     tempo: (p: QuickStartPreset) => `${quickStartTempo(p)} · ${genreLabels[p.genre]}`,
     /** 「 · 25/5」 */
     timer: (p: QuickStartPreset) => ` · ${p.workMin}/${p.shortMin}`,
+    /**
+     * 始める前に出す同意の一文（YouTube API の規約 III.A.1 / III.A.2: YouTube 利用規約への同意と、
+     * 機能を使う前にプライバシーポリシーに同意してもらう）。リンクの文字は別に持つ
+     */
+    consentBefore: "By starting, you agree to the",
+    consentYouTubeTerms: "YouTube Terms of Service",
+    consentAnd: "and our",
+    consentPrivacy: "Privacy Policy",
     /** 読み上げ用に添える時間（見えている「· 25/5」の代わり。狭い画面では見えていないため） */
     spokenTimer: (p: QuickStartPreset) => `, ${p.workMin} minute focus, ${p.shortMin} minute cooldown`,
   },
@@ -101,6 +109,8 @@ export const copy = {
     loadFailed: "Couldn't load mixes. Check your connection.",
     playbackFailed: "Couldn't play these mixes. Try Next mix or another BPM.",
     nowPlaying: (title: string) => `♪ ${title}`,
+    /** 曲の BPM が Peaktime の付けた値で、YouTube のデータではないことの説明（YouTube API の規約 III.E.4.h） */
+    mixBpmNote: "BPM by Peaktime, not from YouTube",
     /** 流している曲の BPM（範囲なら「147–155 BPM」） */
     mixBpm: (min: number, max: number) => (min === max ? `${min} BPM` : `${min}–${max} BPM`),
     next: "Next mix",

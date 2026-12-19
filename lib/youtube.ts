@@ -17,6 +17,11 @@ export type VideoInfo = {
   privacyStatus: string;
   /** "none" / "live" / "upcoming" */
   liveBroadcastContent: string;
+  /**
+   * 子ども向け（status.madeForKids）。YouTube API の規約（Developer Policies III.E.4.j）で、
+   * 埋め込む動画ごとに確かめ、子ども向けなら追跡を止める必要がある。Peaktime は子ども向けの動画を使わない
+   */
+  madeForKids: boolean;
 };
 
 /** 1日のクォータを使い切った（これ以上の呼び出しは無駄なので、取り込みを打ち切る） */
@@ -107,7 +112,7 @@ type RawVideo = {
   snippet?: { title?: string; description?: string; channelTitle?: string; liveBroadcastContent?: string };
   contentDetails?: { duration?: string };
   statistics?: { viewCount?: string };
-  status?: { embeddable?: boolean; privacyStatus?: string };
+  status?: { embeddable?: boolean; privacyStatus?: string; madeForKids?: boolean };
 };
 
 function toVideoInfo(v: RawVideo): VideoInfo {
@@ -123,6 +128,8 @@ function toVideoInfo(v: RawVideo): VideoInfo {
     embeddable: v.status?.embeddable === true,
     privacyStatus: v.status?.privacyStatus ?? "",
     liveBroadcastContent: v.snippet?.liveBroadcastContent ?? "none",
+    // 項目がないときも使わない側に倒す（子ども向けかどうか確かめられない動画は埋め込まない）
+    madeForKids: v.status?.madeForKids !== false,
   };
 }
 

@@ -32,12 +32,14 @@ test("Tab で操作に順に届き、どれもフォーカスの枠が見える"
   await installMusicFakes(page, () => [fakeTrack(1)]);
   await page.goto("/");
   await waitForHydration(page);
-  const seen = await tabThrough(page, 12);
+  // 同意の一文のリンク（YouTube の利用規約・プライバシーポリシー）も通るので、ツールバーまで16回
+  const seen = await tabThrough(page, 16);
   const labels = seen.map((s) => s.label);
   for (const expected of ["Focus", "128 BPM", "Reset", "Start", "Skip", "Warm-up", "Peak", "Build-up", "Timer", "Music", "Settings"]) {
     expect(labels.some((l) => l.startsWith(expected)), `${expected} に届く: ${labels.join(" | ")}`).toBe(true);
   }
-  for (const s of seen.filter((x) => x.tag !== "IFRAME")) {
+  // iframe（YouTube のプレーヤーの中）と、一周してページに戻ったとき（BODY）は除く
+  for (const s of seen.filter((x) => x.tag !== "IFRAME" && x.tag !== "BODY")) {
     const visible = !s.outline.startsWith("none") && !s.outline.endsWith(" 0px");
     expect(visible || s.shadow !== "none", `${s.label} のフォーカスの枠: ${s.outline} / ${s.shadow}`).toBe(true);
   }

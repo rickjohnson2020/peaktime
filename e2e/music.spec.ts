@@ -114,7 +114,7 @@ test("BPM だけ変えても、より近い曲があれば切り替わる（範�
   await installMusicFakes(page, (bpm) => (bpm === 140 ? [t140, ...techno] : techno));
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("region", { name: "Music player" }).getByText("128 BPM", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Music player" }).locator(".player-card-bpm")).toHaveText(/^128 BPM/);
 
   await page.getByRole("button", { name: "128 BPM · Techno" }).click();
   await page.getByRole("region", { name: "Music", exact: true }).getByRole("button", { name: "140", exact: true }).click();
@@ -204,4 +204,13 @@ test("再生できない曲が4回続いたら次を試すのをやめて案内�
   await card.getByRole("button", { name: "Next mix" }).click();
   await expect.poll(() => loads(page)).toHaveLength(5);
   await expect(card.getByRole("status")).toHaveCount(0);
+});
+
+test("曲の BPM には、Peaktime が付けた値で YouTube のデータではないことを添える", async ({ page }) => {
+  await installMusicFakes(page, () => techno);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  const bpm = page.getByRole("region", { name: "Music player" }).locator(".player-card-bpm");
+  await expect(bpm).toHaveAttribute("title", "BPM by Peaktime, not from YouTube");
+  await expect(bpm).toHaveText(/128 BPM\s*, BPM by Peaktime, not from YouTube/);
 });

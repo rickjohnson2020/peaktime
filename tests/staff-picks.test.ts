@@ -100,6 +100,7 @@ describe("staffPickRow", () => {
     embeddable: true,
     privacyStatus: "public",
     liveBroadcastContent: "none",
+    madeForKids: false,
   };
 
   const pick = { youtube_id: ID, bpmMin: 147, bpmMax: 155, genre: "hard-techno", tags: ["hardgroove"] } as const;

@@ -19,26 +19,18 @@ export function healthBatchSize(totalTracks: number): number {
 }
 
 /**
- * 再確認の結果から、行の更新内容を作る。
- * - 再生できる（公開・埋め込み可）: 取得した情報で更新し、embeddable = true
- * - 公開だが埋め込み不可・非公開・ライブ中など: 情報は更新し、embeddable = false
- * - 削除された（結果に含まれない）: embeddable = false にし、更新できない情報は消す
- *   （古い API データを30日を超えて持ち続けないため）
+ * 再確認できた動画の、行の更新内容を作る。
+ * - 再生できる（公開・埋め込み可・子ども向けでない）: 取得した情報で更新し、embeddable = true
+ * - 公開だが埋め込み不可・非公開・ライブ中・子ども向けなど: 情報は更新し、embeddable = false
+ * 削除された動画（videos.list の結果に含まれない）は、ここでは扱わず行ごと消す（runHealthCheck）。
  * BPM・ジャンル・Staff picks・非表示の設定には触れない。
  */
-export function healthUpdate(video: VideoInfo | undefined, checkedAt: string): TrackUpdate {
-  if (!video) {
-    return {
-      embeddable: false,
-      title: null,
-      channel_title: null,
-      duration_sec: null,
-      view_count: null,
-      last_checked_at: checkedAt,
-    };
-  }
+export function healthUpdate(video: VideoInfo, checkedAt: string): TrackUpdate {
   const playable =
-    video.privacyStatus === "public" && video.embeddable && video.liveBroadcastContent === "none";
+    video.privacyStatus === "public" &&
+    video.embeddable &&
+    video.liveBroadcastContent === "none" &&
+    !video.madeForKids;
   return {
     embeddable: playable,
     title: video.title,
@@ -55,6 +47,8 @@ export type HealthStore = {
   /** last_checked_at が古い順（未確認が先頭）に youtube_id を取る */
   oldestTrackIds: (limit: number) => Promise<string[]>;
   updateTrack: (youtubeId: string, update: TrackUpdate) => Promise<void>;
+  /** 削除された動画の行を消す（更新できない API データを持ち続けないため） */
+  deleteTrack: (youtubeId: string) => Promise<void>;
 };
 
 export type HealthSummary = {
@@ -64,7 +58,7 @@ export type HealthSummary = {
   playable: number;
   /** 埋め込み不可・非公開などになった */
   unplayable: number;
-  /** 削除された */
+  /** 削除された（行ごと消した） */
   missing: number;
   failedUpdates: number;
   quotaExceeded: boolean;
@@ -110,16 +104,20 @@ export async function runHealthCheck(deps: {
 
     const byId = new Map(videos.map((v) => [v.id, v]));
     for (const id of chunk) {
-      const update = healthUpdate(byId.get(id), checkedAt);
+      const video = byId.get(id);
+      // 削除された動画は、更新も確認もできない。YouTube API の規約（保存した API データは
+      // 30日以内に更新するか削除する）に沿って、BPM などの自前の情報ごと行を消す
+      const update = video ? healthUpdate(video, checkedAt) : null;
       try {
-        await store.updateTrack(id, update);
+        if (update) await store.updateTrack(id, update);
+        else await store.deleteTrack(id);
       } catch (error) {
         summary.failedUpdates++;
-        log("update failed", { id, error: String(error) });
+        log(update ? "update failed" : "delete failed", { id, error: String(error) });
         continue;
       }
       summary.checked++;
-      if (!byId.has(id)) summary.missing++;
+      if (!update) summary.missing++;
       else if (update.embeddable) summary.playable++;
       else summary.unplayable++;
     }

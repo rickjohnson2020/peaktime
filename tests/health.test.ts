@@ -25,6 +25,7 @@ function video(id: string, overrides: Partial<VideoInfo> = {}): VideoInfo {
     embeddable: true,
     privacyStatus: "public",
     liveBroadcastContent: "none",
+    madeForKids: false,
     ...overrides,
   };
 }
@@ -66,24 +67,14 @@ describe("healthUpdate", () => {
     ["非公開", { privacyStatus: "private" }],
     ["限定公開", { privacyStatus: "unlisted" }],
     ["ライブ配信中", { liveBroadcastContent: "live" }],
+    ["子ども向け（YouTube API の規約で追跡を止める必要があるので使わない）", { madeForKids: true }],
   ])("%s になったら、情報は更新して embeddable = false", (_label, overrides) => {
     const update = healthUpdate(video("a", overrides), CHECKED_AT);
     expect(update).toMatchObject({ embeddable: false, title: "Techno 140 BPM (a)", last_checked_at: CHECKED_AT });
   });
 
-  it("削除された動画は embeddable = false にし、更新できない情報は消す（30日ルール）", () => {
-    expect(healthUpdate(undefined, CHECKED_AT)).toEqual({
-      embeddable: false,
-      title: null,
-      channel_title: null,
-      duration_sec: null,
-      view_count: null,
-      last_checked_at: CHECKED_AT,
-    });
-  });
-
   it("BPM・ジャンル・Staff picks・非表示の設定には触れない", () => {
-    for (const update of [healthUpdate(video("a"), CHECKED_AT), healthUpdate(undefined, CHECKED_AT)]) {
+    for (const update of [healthUpdate(video("a"), CHECKED_AT), healthUpdate(video("b", { madeForKids: true }), CHECKED_AT)]) {
       for (const key of ["bpm", "bpm_source", "genre", "is_staff_pick", "is_hidden"]) {
         expect(update).not.toHaveProperty(key);
       }
@@ -94,6 +85,7 @@ describe("healthUpdate", () => {
 /** 偽物のデータベース: 確認の古い順に並んだ ID */
 function fakeStore(ids: string[], opts: { failUpdateFor?: string } = {}) {
   const updates = new Map<string, TrackUpdate>();
+  const deleted: string[] = [];
   const requestedLimits: number[] = [];
   const store: HealthStore = {
     countTracks: async () => ids.length,
@@ -105,8 +97,12 @@ function fakeStore(ids: string[], opts: { failUpdateFor?: string } = {}) {
       if (id === opts.failUpdateFor) throw new Error("db down");
       updates.set(id, update);
     },
+    deleteTrack: async (id) => {
+      if (id === opts.failUpdateFor) throw new Error("db down");
+      deleted.push(id);
+    },
   };
-  return { store, updates, requestedLimits };
+  return { store, updates, deleted, requestedLimits };
 }
 
 describe("runHealthCheck", () => {
@@ -136,7 +132,9 @@ describe("runHealthCheck", () => {
       failedUpdates: 0,
       quotaExceeded: false,
     });
-    expect(db.updates.get("gone")).toMatchObject({ embeddable: false, title: null });
+    // 削除された動画は、更新せずに行ごと消す（更新できない API データを持ち続けない: 30日ルール）
+    expect(db.deleted).toEqual(["gone"]);
+    expect(db.updates.has("gone")).toBe(false);
     expect([...db.updates.values()].every((u) => u.last_checked_at === CHECKED_AT)).toBe(true);
   });
 

@@ -127,3 +127,16 @@ for (const vp of [
     expect(boxes[2].y).toBe(boxes[0].y);
   });
 }
+
+test("始める前は、プリセットの下に YouTube の利用規約とプライバシーポリシーへの同意の一文が出て、始めたら消える", async ({ page }) => {
+  await installMusicFakes(page, tracksFor);
+  await page.goto("/");
+  await waitForHydration(page);
+  const consent = page.getByText("By starting, you agree to the");
+  await expect(consent).toBeVisible();
+  await expect(page.getByRole("link", { name: "YouTube Terms of Service" }).first()).toHaveAttribute("href", "https://www.youtube.com/t/terms");
+  await expect(page.getByRole("main").getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(consent).toHaveCount(0);
+});

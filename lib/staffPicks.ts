@@ -103,8 +103,12 @@ export function parseStaffPicks(raw: unknown): { picks: StaffPick[] } | { errors
  * is_hidden は含めない（既存の行の非表示の設定を上書きしない）。
  */
 export function staffPickRow(pick: StaffPick, video: VideoInfo | undefined, checkedAt: string): TrackInsert {
+  // 見つからない動画（ID の間違い・削除済み）も、再生できない行として保存する。次の死活チェックで行ごと消える
+  const fromYouTube = video
+    ? healthUpdate(video, checkedAt)
+    : { embeddable: false, title: null, channel_title: null, duration_sec: null, view_count: null, last_checked_at: checkedAt };
   return {
-    ...healthUpdate(video, checkedAt),
+    ...fromYouTube,
     youtube_id: pick.youtube_id,
     bpm: Math.round((pick.bpmMin + pick.bpmMax) / 2),
     bpm_min: pick.bpmMin,

@@ -23,6 +23,8 @@ export type DropReason =
   | "not_public"
   | "not_embeddable"
   | "live_or_upcoming"
+  /** 子ども向け（YouTube API の規約で追跡を止める必要があるので、Peaktime では使わない） */
+  | "made_for_kids"
   | "too_short"
   | "too_few_views"
   | "no_bpm"
@@ -40,6 +42,7 @@ export function evaluateVideo(video: VideoInfo, combo: Combo, checkedAt: string)
   if (video.privacyStatus !== "public") return { ok: false, reason: "not_public" };
   if (!video.embeddable) return { ok: false, reason: "not_embeddable" };
   if (video.liveBroadcastContent !== "none") return { ok: false, reason: "live_or_upcoming" };
+  if (video.madeForKids) return { ok: false, reason: "made_for_kids" };
 
   const durationSec = parseIsoDuration(video.duration);
   if (durationSec === null || durationSec < INGEST_RULES.minDurationSec) return { ok: false, reason: "too_short" };
@@ -113,6 +116,7 @@ export type IngestSummary = {
 function emptyDropped(): Record<DropReason, number> {
   return {
     not_public: 0,
+    made_for_kids: 0,
     not_embeddable: 0,
     live_or_upcoming: 0,
     too_short: 0,

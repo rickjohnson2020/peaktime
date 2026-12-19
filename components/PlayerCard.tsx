@@ -55,7 +55,14 @@ export function PlayerCard(props: Props) {
         <p className="player-card-title" title={title ?? undefined} role={playbackFailed ? "status" : undefined}>
           {playbackFailed ? copy.player.playbackFailed : hasTrack ? copy.player.nowPlaying(title) : ""}
         </p>
-        {hasTrack && mixBpm && !playbackFailed && <span className="player-card-bpm">{copy.player.mixBpm(mixBpm.min, mixBpm.max)}</span>}
+        {/* BPM は Peaktime が付けた値で、YouTube のデータではない。隣の曲名（YouTube のデータ）と区別できるよう、
+            マウスを乗せたときと読み上げで伝える（YouTube API の規約 III.E.4.h） */}
+        {hasTrack && mixBpm && !playbackFailed && (
+          <span className="player-card-bpm" title={copy.player.mixBpmNote}>
+            {copy.player.mixBpm(mixBpm.min, mixBpm.max)}
+            <span className="sr-only">{`, ${copy.player.mixBpmNote}`}</span>
+          </span>
+        )}
         {/* アイコンだけだとタイマーの Skip（⏭）と紛らわしいので、文字のボタンにする */}
         <button type="button" className="player-card-button" onClick={onNext} disabled={!hasTrack}>
           {copy.player.next}

@@ -202,7 +202,26 @@ body {
   }
   /* クイックスタートを出している間（最初に始めるまで）は、その高さ（52px + 間隔10px）だけ小さくする */
   [data-quick-start] .ring-size {
-    width: max(220px, min(70vmin, 560px, calc(100dvh - 536px)));
+    width: max(220px, min(70vmin, 560px, calc(100dvh - 556px)));
+  }
+  /* クイックスタートの下の同意の一文（始めるまでだけ出る）。小さく控えめに */
+  .quick-start-consent {
+    margin: -4px 0 0;
+    max-width: 360px;
+    font-size: 11px;
+    /* 小数の高さにすると、下のプレーヤーの位置が 0.3px ずれて画面からはみ出すことがあるので、整数にする */
+    line-height: 16px;
+    text-align: center;
+    color: var(--dim);
+  }
+  .quick-start-consent a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .quick-start-consent a:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
   }
 
   /* クイックスタート（TASKS.md 3.4）。1行目にステージ名、2行目に「128 · House · 25/5」 */
@@ -234,13 +253,16 @@ body {
     outline: 2px solid var(--acc);
     outline-offset: 2px;
   }
+  /* 行の高さは整数にする（小数だと、下のプレーヤーの位置がずれて、短い画面で 0.3px はみ出すため） */
   .quick-start-name {
     font-size: 15px;
+    line-height: 22px;
     font-weight: 500;
     color: var(--acc);
   }
   .quick-start-detail {
     font-size: 12px;
+    line-height: 18px;
     color: var(--dim);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -276,7 +298,7 @@ body {
       width: max(220px, min(70vmin, 560px, calc(100dvh - 438px)));
     }
     [data-quick-start] .ring-size {
-      width: max(220px, min(70vmin, 560px, calc(100dvh - 500px)));
+      width: max(220px, min(70vmin, 560px, calc(100dvh - 520px)));
     }
   }
 
@@ -371,7 +393,7 @@ body {
     }
     /* PC でも、ヘッダー・ボタン・クイックスタート・ツールバーと一緒に縦に収まるようにする */
     [data-quick-start] .ring-size {
-      width: min(70vmin, 560px, calc(100dvh - 290px));
+      width: min(70vmin, 560px, calc(100dvh - 310px));
     }
     .player-card {
       position: fixed;
